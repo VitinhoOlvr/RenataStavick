@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 <html lang="pt-BR">
@@ -70,6 +69,10 @@
   .img-placeholder {
     background: linear-gradient(145deg, #e8c6c7, #f7f0eb);
   }
+
+/* Seção pública "Agendar é simples" */
+#howItWorks .section-kicker{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:#b76e79}
+#howItWorks button:focus-visible{outline:3px solid #d9a3a7;outline-offset:3px}
 </style>
 <style id="renata-interface-polish">
   .section-kicker{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:#b76e79}
@@ -142,6 +145,21 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 </style>
 <!-- Painel com senha validada no servidor; dados sincronizados pelo Supabase. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<style id="renata-feature-update">
+  .service-card-updated{border:1px solid #eadcda;border-radius:1.35rem;background:#fff;padding:1.25rem;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;box-shadow:0 5px 18px rgba(70,54,56,.05);transition:.2s}
+  .service-card-updated:hover{transform:translateY(-3px);border-color:#d9a3a7;box-shadow:0 12px 26px rgba(70,54,56,.1)}
+  .step-pill{display:flex;align-items:center;gap:.5rem;border:1px solid #eadcda;background:#fff;border-radius:999px;padding:.55rem .85rem;font-size:.72rem;font-weight:700;color:#77686a}
+  .step-pill.active{background:#b76e79;color:white;border-color:#b76e79}
+  .step-pill.done{background:#f8eeeb;color:#7e4049;border-color:#e8c6c7}
+  .review-card{background:white;border:1px solid #eadcda;border-radius:1rem;padding:1.1rem;box-shadow:0 4px 14px #4636380a}
+  .review-stars{color:#d49a37;letter-spacing:.12em}
+  .maintenance-card{border:1px solid #eadcda;background:#fffaf7;border-radius:1rem;padding:1rem}
+  .slot-legend{display:flex;flex-wrap:wrap;gap:.85rem;font-size:.7rem;color:#66585a}
+  .slot-dot{width:.65rem;height:.65rem;border-radius:50%;display:inline-block;margin-right:.3rem}
+  @media(max-width:640px){.step-pill{font-size:.65rem;padding:.45rem .65rem}.service-card-updated{padding:1rem}}
+</style>
+
 </head>
 <body class="bg-nude-50 text-nude-800 font-sans antialiased min-h-screen flex flex-col selection:bg-rose-200 selection:text-nude-900">
 <!-- BOTÃO FLUTUANTE WHATSAPP -->
@@ -421,7 +439,64 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 </a>
 </div>
 </div>
+<!-- COMO FUNCIONA: seção compacta integrada à página inicial -->
+<section id="howItWorks" class="py-8 sm:py-10 border-y border-nude-200/70">
+  <div class="max-w-5xl mx-auto">
+    <div class="text-center mb-6 sm:mb-8">
+      <span class="section-kicker">Seu momento de cuidado</span>
+      <h3 class="font-serif text-2xl sm:text-3xl text-nude-900 mt-2">Agendar é simples</h3>
+      <p class="text-sm text-nude-700 mt-2 max-w-xl mx-auto">Quatro passos para reservar seu horário com tranquilidade.</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <article class="flex items-start gap-3 rounded-2xl bg-white/80 border border-nude-200 p-4">
+        <span class="shrink-0 w-8 h-8 rounded-full bg-rose-100 text-rose-700 grid place-items-center text-sm font-bold">01</span>
+        <div><h4 class="font-semibold text-sm text-nude-900">Escolha o procedimento</h4><p class="text-xs leading-relaxed text-nude-700 mt-1">Confira descrição, duração e valor antes de escolher.</p></div>
+      </article>
+      <article class="flex items-start gap-3 rounded-2xl bg-white/80 border border-nude-200 p-4">
+        <span class="shrink-0 w-8 h-8 rounded-full bg-rose-100 text-rose-700 grid place-items-center text-sm font-bold">02</span>
+        <div><h4 class="font-semibold text-sm text-nude-900">Escolha data e horário</h4><p class="text-xs leading-relaxed text-nude-700 mt-1">A agenda indica os horários disponíveis conforme a duração do serviço.</p></div>
+      </article>
+      <article class="flex items-start gap-3 rounded-2xl bg-white/80 border border-nude-200 p-4">
+        <span class="shrink-0 w-8 h-8 rounded-full bg-rose-100 text-rose-700 grid place-items-center text-sm font-bold">03</span>
+        <div><h4 class="font-semibold text-sm text-nude-900">Informe seus dados</h4><p class="text-xs leading-relaxed text-nude-700 mt-1">Preencha seu nome e WhatsApp para identificar sua solicitação.</p></div>
+      </article>
+      <article class="flex items-start gap-3 rounded-2xl bg-white/80 border border-nude-200 p-4">
+        <span class="shrink-0 w-8 h-8 rounded-full bg-rose-100 text-rose-700 grid place-items-center text-sm font-bold">04</span>
+        <div><h4 class="font-semibold text-sm text-nude-900">Receba a confirmação</h4><p class="text-xs leading-relaxed text-nude-700 mt-1">Use o código do agendamento para consultar sua solicitação.</p></div>
+      </article>
+    </div>
+    <div class="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2 text-center">
+      <p class="text-xs text-nude-700">Dúvidas sobre sinal, cancelamento ou reagendamento?</p>
+      <button type="button" onclick="showView('booking')" class="text-xs font-bold text-rose-600 hover:text-rose-700 underline underline-offset-4">Ver opções de agendamento</button>
+    </div>
+  </div>
 </section>
+
+<!-- AVALIAÇÕES DAS CLIENTES -->
+<section class="space-y-6 py-8" id="publicFeedbackSection">
+  <div class="text-center space-y-2">
+    <span class="section-kicker">Carinho que recebemos</span>
+    <h3 class="font-serif text-3xl text-nude-900">O que nossas clientes dizem 💗</h3>
+    <p class="text-xs text-nude-700">Avaliações publicadas após moderação da Renata.</p>
+  </div>
+  <div id="publicFeedbackList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <p class="text-xs text-nude-600 text-center md:col-span-2 lg:col-span-3">Carregando avaliações...</p>
+  </div>
+  <div class="text-center"><button type="button" onclick="openFeedbackForm()" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-6 py-3 rounded-full text-sm shadow-sm"><i class="fa-regular fa-heart mr-2"></i>Deixar minha avaliação</button></div>
+</section>
+<div id="feedbackModal" class="hidden fixed inset-0 z-[10001] bg-nude-900/60 p-4 items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+ <div class="bg-white rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+  <div class="flex justify-between items-center"><h3 id="feedbackModalTitle" class="font-serif text-2xl text-nude-900">Sua avaliação 💗</h3><button type="button" onclick="closeFeedbackForm()" class="text-nude-700 text-xl" aria-label="Fechar">×</button></div>
+  <p class="text-xs text-nude-700">Sua avaliação ficará visível no site somente depois da aprovação da Renata.</p>
+  <label class="block text-xs font-bold">Seu nome<input id="feedbackName" maxlength="80" class="mt-1 w-full bg-nude-50 border border-nude-200 rounded-xl p-3" placeholder="Como podemos te chamar?"></label>
+  <label class="block text-xs font-bold">Procedimento realizado<select id="feedbackProcedure" class="mt-1 w-full bg-nude-50 border border-nude-200 rounded-xl p-3"></select></label>
+  <fieldset><legend class="text-xs font-bold mb-2">Sua nota</legend><div id="feedbackStars" class="flex gap-2 text-3xl text-amber-500" role="radiogroup" aria-label="Avaliação de uma a cinco estrelas"> <button type="button" aria-label="1 estrela" onclick="setFeedbackRating(1)">☆</button><button type="button" aria-label="2 estrelas" onclick="setFeedbackRating(2)">☆</button><button type="button" aria-label="3 estrelas" onclick="setFeedbackRating(3)">☆</button><button type="button" aria-label="4 estrelas" onclick="setFeedbackRating(4)">☆</button><button type="button" aria-label="5 estrelas" onclick="setFeedbackRating(5)">☆</button></div></fieldset>
+  <label class="block text-xs font-bold">Seu comentário<textarea id="feedbackComment" maxlength="700" rows="4" class="mt-1 w-full bg-nude-50 border border-nude-200 rounded-xl p-3" placeholder="Conte como foi sua experiência..."></textarea></label>
+  <button type="button" onclick="submitFeedback()" class="w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 rounded-xl">Enviar avaliação</button>
+ </div>
+</div>
+</section>
+
 <!-- ==================== VIEW: BOOKING (AGENDAMENTO) ==================== -->
 <section class="hidden max-w-4xl mx-auto space-y-6" id="bookingView">
 <div class="text-center space-y-2">
@@ -464,7 +539,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="pt-2 border-t border-nude-100 flex flex-wrap gap-4 text-xs">
 <div class="flex items-center gap-1.5">
 <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
-<span>Verde = Agendamento Cliente</span>
+<span>Verde = Solicitação pendente</span>
 </div>
 <div class="flex items-center gap-1.5">
 <span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
@@ -485,19 +560,30 @@ Selecione uma categoria e depois o procedimento desejado.
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-nude-800 mb-1">WhatsApp de Contato *</label>
-<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" id="clientPhoneInput" placeholder="(11) 90000-0000" type="tel"/>
+<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" id="clientPhoneInput" placeholder="(11) 90000-0000" type="tel" inputmode="tel" autocomplete="tel"/>
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-nude-800 mb-1">Observações / Preferências</label>
 <textarea class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" id="clientNoteInput" placeholder="Ex.: Primeira vez fazendo fibra, cor preferida..." rows="2"></textarea>
 </div>
 </div>
+<div class="space-y-2" id="bookingPaymentChoice">
+<p class="text-xs font-bold uppercase tracking-wider text-rose-600">4. Escolha como deseja pagar</p>
+<label class="flex items-start gap-2 rounded-xl border border-nude-200 bg-nude-50 p-3 cursor-pointer">
+<input type="radio" name="paymentChoice" value="deposit" checked onchange="updateBookingPaymentSummary()" class="mt-1 accent-rose-600">
+<span class="text-xs"><b class="block text-nude-900">Sinal de 15%</b><span class="text-nude-700">Pague 15% para reservar e deixe o restante para depois.</span></span>
+</label>
+<label class="flex items-start gap-2 rounded-xl border border-nude-200 bg-nude-50 p-3 cursor-pointer">
+<input type="radio" name="paymentChoice" value="full" onchange="updateBookingPaymentSummary()" class="mt-1 accent-rose-600">
+<span class="text-xs"><b class="block text-nude-900">Pagamento integral</b><span class="text-nude-700">Escolha pagar 100% do procedimento.</span></span>
+</label>
+</div>
 <div aria-live="polite" class="booking-summary space-y-1" id="bookingPaymentSummary">
 <p class="text-xs font-bold uppercase tracking-wider text-rose-600 mb-2">Resumo do pagamento</p>
 <div class="money-line"><span>Valor do procedimento</span><b id="summaryTotal">R$ 100,00</b></div>
-<div class="money-line"><span>Sinal de 30% para reservar</span><b id="summaryDeposit">R$ 30,00</b></div>
-<div class="money-line"><span>Restante no dia</span><b id="summaryBalance">R$ 70,00</b></div>
-<p class="text-[10px] text-nude-700 mt-2">O pedido ficará pendente até a conferência e aprovação do sinal pela profissional. O pagamento online será ativado na etapa de integração segura.</p>
+<div class="money-line"><span id="summaryPaymentLabel">Valor do sinal (15%)</span><b id="summaryDeposit">R$ 15,00</b></div>
+<div class="money-line"><span>Saldo restante</span><b id="summaryBalance">R$ 85,00</b></div>
+<p class="text-[10px] text-nude-700 mt-2">A escolha indica a modalidade de pagamento. A modalidade escolhida fica registrada no pedido. O valor só entra no Financeiro quando Renata confirmar o recebimento. O pagamento é combinado diretamente com a profissional.</p>
 </div>
 <div class="pt-4 space-y-3">
 <button class="w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-3.5 px-4 rounded-full shadow-lg transition-all text-sm flex items-center justify-center gap-2" onclick="submitBooking()">
@@ -575,6 +661,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
 <b>Agenda sincronizada:</b> agendamentos, serviços e bloqueios são salvos online e atualizados entre os dispositivos. O acesso continua sendo somente pela senha da Renata.
       </div>
+
 <!-- Resumo de Estatísticas -->
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 <div class="bg-white p-5 rounded-2xl border border-nude-200 shadow-sm flex justify-between items-center">
@@ -599,12 +686,50 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="w-10 h-10 rounded-full bg-nude-100 text-nude-800 flex items-center justify-center text-lg font-bold">📅</div>
 </div>
 </div>
+<div class="bg-white p-4 sm:p-5 rounded-2xl border border-nude-200 shadow-sm space-y-3">
+  <div class="flex items-center justify-between gap-2"><h3 class="font-serif text-lg text-nude-900">Acesso rápido</h3><span class="text-[10px] text-nude-600">Rotina da Renata</span></div>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <button type="button" onclick="adminQuickToday()" class="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 px-3 py-3 text-xs font-bold"><i class="fa-regular fa-calendar-check mr-1"></i>Agenda de hoje</button>
+    <button type="button" onclick="adminQuickPending()" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-3 text-xs font-bold"><i class="fa-regular fa-clock mr-1"></i>Pendentes</button>
+    <button type="button" onclick="scrollAdminTo('adminBlockCard')" class="rounded-xl border border-nude-200 bg-nude-50 hover:bg-nude-100 text-nude-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-calendar-xmark mr-1"></i>Bloquear horário</button>
+    <button type="button" onclick="adminQuickComplete()" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Finalizar atendimento</button>
+    <button type="button" onclick="scrollAdminTo('adminMaintenanceCard')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Manutenções</button>
+    <button type="button" onclick="scrollAdminTo('adminFeedbackCard')" class="rounded-xl border border-nude-200 bg-nude-50 hover:bg-nude-100 text-nude-800 px-3 py-3 text-xs font-bold"><i class="fa-regular fa-star mr-1"></i>Avaliações</button>
+    <button type="button" onclick="scrollAdminTo('adminClientHistoryCard')" class="rounded-xl border border-nude-200 bg-nude-50 hover:bg-nude-100 text-nude-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-users mr-1"></i>Clientes</button>
+    <button type="button" onclick="scrollAdminTo('adminServicesCard')" class="rounded-xl border border-nude-200 bg-nude-50 hover:bg-nude-100 text-nude-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-spa mr-1"></i>Serviços</button>
+    <button type="button" onclick="scrollAdminTo('adminFinanceCard')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-3 text-xs font-bold"><i class="fa-solid fa-wallet mr-1"></i>Financeiro</button>
+  </div>
+</div>
+<div id="adminFinanceCard" class="bg-white p-5 sm:p-6 rounded-3xl border border-nude-200 shadow-sm space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div><span class="text-xs font-bold uppercase tracking-widest text-rose-500">Controle de recebimentos</span><h3 class="font-serif text-xl text-nude-900">Financeiro</h3><p class="text-xs text-nude-700">Veja somente os valores efetivamente recebidos. Ao confirmar um agendamento, o sistema registra como recebido o valor escolhido; confirme somente depois de conferir o pagamento.</p></div>
+    <label class="text-xs font-bold text-nude-800">Mês <input id="financeMonth" type="month" onchange="renderFinance()" class="ml-1 rounded-xl border border-nude-200 bg-nude-50 px-3 py-2"></label>
+  </div>
+  <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4"><p class="text-[10px] font-bold uppercase tracking-widest text-rose-700">Total recebido no mês</p><p id="financeMonthTotal" class="font-serif text-3xl font-bold text-nude-900">R$ 0,00</p><p id="financeMonthCount" class="text-xs text-nude-700 mt-1">0 recebimentos</p></div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+    <div class="admin-money"><span class="block text-nude-700">Sinais (15%)</span><b id="financeDeposits">R$ 0,00</b></div>
+    <div class="admin-money"><span class="block text-nude-700">Integrais</span><b id="financeFull">R$ 0,00</b></div>
+    <div class="admin-money"><span class="block text-nude-700">Complementos</span><b id="financeComplements">R$ 0,00</b></div>
+    <div class="admin-money"><span class="block text-nude-700">Atendimentos realizados</span><b id="financeCompleted">0</b></div>
+  </div>
+  <div><h4 class="font-serif text-base text-nude-900 mb-2">Recebimentos por semana</h4><div id="financeWeeks" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"><p class="text-xs text-nude-600">Nenhum recebimento neste mês.</p></div></div>
+  <div><h4 class="font-serif text-base text-nude-900 mb-2">Detalhamento dos recebimentos</h4><div id="financePayments" class="space-y-2"><p class="text-xs text-nude-600">Nenhum pagamento registrado neste mês.</p></div></div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+ <div id="adminMaintenanceCard" class="bg-white p-5 rounded-3xl border border-amber-200 shadow-sm space-y-3"><h3 class="font-serif text-lg text-nude-900">🔔 Manutenções e retornos</h3><p class="text-xs text-nude-700">Clientes com retorno atrasado ou previsto para os próximos 14 dias. O contato é manual pelo WhatsApp.</p><div id="maintenanceDueList" class="space-y-2"><p class="text-xs text-nude-600">Nenhum retorno previsto carregado.</p></div></div>
+ <div id="adminFeedbackCard" class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3"><h3 class="font-serif text-lg text-nude-900">⭐ Avaliações das clientes</h3><p class="text-xs text-nude-700">Aprove ou exclua antes de publicar no site.</p><div id="adminFeedbackList" class="space-y-2"><p class="text-xs text-nude-600">Carregando avaliações...</p></div></div>
+</div>
+<div id="adminClientHistoryCard" class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><h3 class="font-serif text-lg text-nude-900">Clientes e histórico</h3><p class="text-xs text-nude-700">Consulte procedimentos concluídos e próximos retornos.</p></div><input id="clientHistorySearch" type="search" oninput="renderClientHistory()" placeholder="Buscar nome ou WhatsApp" class="w-full sm:w-64 bg-nude-50 border border-nude-200 rounded-xl px-3 py-2 text-xs"></div>
+  <div id="clientHistoryList" class="grid grid-cols-1 md:grid-cols-2 gap-3"><p class="text-xs text-nude-600">Nenhum histórico de atendimento registrado ainda.</p></div>
+</div>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-<div class="lg:col-span-8 bg-white p-6 rounded-3xl border border-nude-200 shadow-sm space-y-4">
+<div id="adminAppointmentsCard" class="lg:col-span-8 bg-white p-6 rounded-3xl border border-nude-200 shadow-sm space-y-4">
 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-nude-200 pb-3">
 <h3 class="font-serif text-xl text-nude-900">Solicitações e Compromissos</h3>
 <div class="flex items-center gap-2">
-<input class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" id="adminFilterDate" onchange="renderAdmin()" type="date"/>
+<input class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" id="adminFilterDate" onchange="renderAdmin()" type="date" aria-label="Filtrar por data"/>
+<select id="adminStatusFilter" onchange="renderAdmin()" class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" aria-label="Filtrar por status"><option value="all">Todos os status</option><option value="pending">Pendentes</option><option value="confirmed">Confirmados</option><option value="completed">Concluídos</option><option value="rejected">Recusados/cancelados</option></select>
 <button class="text-xs bg-nude-100 hover:bg-nude-200 px-3 py-1.5 rounded-xl font-medium" onclick="renderAdmin()">Atualizar</button>
 </div>
 </div>
@@ -629,7 +754,7 @@ Selecione uma categoria e depois o procedimento desejado.
               </button>
 </div>
 </div>
-<div class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3">
+<div id="adminBlockCard" class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3">
 <h4 class="font-serif text-lg text-nude-900 font-bold border-b border-nude-200 pb-2">Bloquear horário manualmente</h4>
 <div class="grid grid-cols-2 gap-2 text-xs">
 <input class="col-span-2 bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualBlockDate" type="date"/>
@@ -640,7 +765,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <button class="w-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold py-2.5 rounded-xl text-xs" onclick="addManualBlock()">Bloquear período</button>
 <div class="space-y-2" id="manualBlocksList"></div>
 </div>
-<div class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3">
+<div id="adminServicesCard" class="bg-white p-5 rounded-3xl border border-nude-200 shadow-sm space-y-3">
 <h4 class="font-serif text-lg text-nude-900 font-bold border-b border-nude-200 pb-2">Procedimentos &amp; Preços</h4>
 <div class="space-y-2 max-h-60 overflow-y-auto pr-1" id="adminServicesList">
 </div>
@@ -650,6 +775,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="grid grid-cols-2 gap-2">
 <input class="bg-nude-50 border border-nude-200 rounded-xl p-2" id="newServicePrice" min="0" placeholder="Preço em R$ (ex.: 100)" type="number"/>
 <input class="bg-nude-50 border border-nude-200 rounded-xl p-2" id="newServiceDuration" min="15" placeholder="Duração (min)" step="15" type="number"/>
+<input class="col-span-2 bg-nude-50 border border-nude-200 rounded-xl p-2" id="newServiceMaintenanceDays" min="0" max="365" placeholder="Prazo de manutenção em dias (opcional)" type="number"/>
 </div>
 <button class="w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 rounded-xl transition-all shadow" onclick="addService()">
                 Adicionar Procedimento
@@ -737,11 +863,7 @@ async function refreshRemoteState(asAdmin = false) {
   const result = await renataApi(asAdmin ? 'get-admin' : 'get-public');
   if (!result.state) return false;
   if (asAdmin) {
-    state = {
-      services: Array.isArray(result.state.services) ? result.state.services : defaultServices,
-      appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [],
-      manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : []
-    };
+    state = { ...result.state, services: Array.isArray(result.state.services) ? result.state.services : defaultServices, appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [] };
   } else {
     if (Array.isArray(result.state.services) && result.state.services.length) state.services = result.state.services;
     state.appointments = Array.isArray(result.state.appointments) ? result.state.appointments : [];
@@ -779,8 +901,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   try { await refreshRemoteState(false); } catch (error) { console.warn('Agenda online ainda não carregada:', error); }
   renderHomeServices();
   renderBookingServicesSelect();
+  loadPublicFeedback();
   const phoneField=document.getElementById('clientPhoneInput');
-  if(phoneField) phoneField.addEventListener('input',()=>{const d=phoneField.value.replace(/\D/g,'').slice(0,11);let v=d;if(d.length>2)v='('+d.slice(0,2)+') '+d.slice(2);if(d.length>7)v='('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);phoneField.value=v;});
+  if(phoneField) phoneField.addEventListener('input',()=>{ phoneField.value = formatBrazilPhoneInput(phoneField.value); phoneField.setCustomValidity(''); updateBookingSteps(); });
+  document.getElementById('clientNameInput')?.addEventListener('input',updateBookingSteps);
   const manualDate=document.getElementById('manualBlockDate'); if(manualDate) manualDate.min=(function(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;})();
   subscribeRenataRealtime();
   setInterval(async () => {
@@ -799,9 +923,10 @@ function loadState() {
     if (data) {
       const parsed = JSON.parse(data);
       return {
-        services: [...defaultServices, ...(parsed.services || []).filter(old => !defaultServices.some(base => base.id === old.id) && !defaultServices.some(base => base.name.toLowerCase() === String(old.name || '').toLowerCase()))].map(s => ({...s, price: Number(s.price) > 0 ? Number(s.price) : 100})),
-        appointments: (parsed.appointments || []).map(a => ({...a, depositStatus: a.depositStatus || (a.status === 'confirmed' ? 'approved' : 'pending'), depositAmount: Number(a.depositAmount ?? (Number(a.price || 100) * .30)), balanceDue: Number(a.balanceDue ?? (Number(a.price || 100) * .70)), payments: Array.isArray(a.payments) ? a.payments : []})),
-        manualBlocks: parsed.manualBlocks || []
+        services: [...defaultServices, ...(parsed.services || []).filter(old => !defaultServices.some(base => base.id === old.id) && !defaultServices.some(base => base.name.toLowerCase() === String(old.name || '').toLowerCase()))].map(s => ({...s, price: Number(s.price) > 0 ? Number(s.price) : 100, prazo_manutencao_dias: Number(s.prazo_manutencao_dias)||0})),
+        appointments: (parsed.appointments || []).map(a => { const total=Number(a.price||100); const deposit=Number(a.depositAmount ?? Math.round(total*.15*100)/100); return {...a, paymentChoice:a.paymentChoice||'deposit', depositStatus:a.depositStatus || (a.status === 'confirmed' ? 'approved' : 'pending'), depositAmount:deposit, balanceDue:Number(a.balanceDue ?? Math.max(0,total-deposit)), payments:Array.isArray(a.payments)?a.payments:[]}; }),
+        manualBlocks: parsed.manualBlocks || [],
+        clientHistory: Array.isArray(parsed.clientHistory) ? parsed.clientHistory : []
       };
     }
     // Primeira abertura desta versão: preserva os serviços, mas inicia a agenda vazia
@@ -811,12 +936,13 @@ function loadState() {
     const cleanState = {
       services: [...defaultServices, ...(previous?.services || []).filter(old => !defaultServices.some(base => base.id === old.id) && !defaultServices.some(base => base.name.toLowerCase() === String(old.name || '').toLowerCase()))],
       appointments: [],
-      manualBlocks: []
+      manualBlocks: [],
+      clientHistory: []
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState));
     return cleanState;
   } catch(e) {
-    return { services: defaultServices, appointments: [], manualBlocks: [] };
+    return { services: defaultServices.map(s=>({...s, prazo_manutencao_dias: Number(s.prazo_manutencao_dias)||0})), appointments: [], manualBlocks: [], clientHistory: [] };
   }
 }
 
@@ -828,6 +954,10 @@ function saveState() {
 function formatMoney(val) {
   const num = Number(val);
   return (isNaN(num) || num <= 0) ? 'Sob consulta' : num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+function formatMoneyAmount(val) {
+  const num=Number(val);
+  return (Number.isFinite(num)?Math.max(0,num):0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 }
 
 function escapeHtml(str) {
@@ -885,7 +1015,7 @@ function showView(viewId) {
 function renderHomeServices() {
   const grid = document.getElementById('homeServicesGrid');
   grid.innerHTML = state.services.map(s => `
-    <div class="bg-white rounded-3xl p-6 border border-nude-200 shadow-sm flex flex-col justify-between hover:border-rose-300 transition-all group">
+    <div class="service-card-updated group">
       <div class="space-y-3">
         <div class="flex justify-between items-start">
           <span class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition-transform">🦋</span>
@@ -900,7 +1030,7 @@ function renderHomeServices() {
           <span class="text-base font-bold text-nude-900 font-serif">${formatMoney(s.price)}</span>
         </div>
         <button onclick="selectServiceAndBook('${s.id}')" class="bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs px-4 py-2 rounded-full transition-all shadow-sm">
-          Agendar ↗
+          Agendar este serviço ↗
         </button>
       </div>
     </div>
@@ -955,7 +1085,10 @@ function chooseBookingCategory(categoryId) {
   updateBookingPaymentSummary();
 }
 
+function updateBookingSteps(){const hasService=!!document.getElementById('bookingServiceSelect')?.value;const hasDate=!!document.getElementById('bookingDateInput')?.value;const hasTime=!!document.getElementById('bookingTimeSelect')?.value;const hasData=!!document.getElementById('clientNameInput')?.value.trim()&&getBrazilPhoneDigits(document.getElementById('clientPhoneInput')?.value).length>=10;[['bookingStep1',hasService],['bookingStep2',hasService&&hasDate&&hasTime],['bookingStep3',hasService&&hasDate&&hasTime&&hasData]].forEach(([id,done],i)=>{const el=document.getElementById(id);if(el){el.classList.toggle('active',!done&&((i===0)|| (i===1&&hasService)||(i===2&&hasService&&hasDate&&hasTime)));el.classList.toggle('done',done);}});}
+
 function renderTimes() {
+  updateBookingSteps();
   const serviceId = document.getElementById('bookingServiceSelect').value;
   const date = document.getElementById('bookingDateInput').value;
   const timeSelect = document.getElementById('bookingTimeSelect');
@@ -983,7 +1116,7 @@ function renderTimes() {
   }
 
   const duration = Number(selectedService.duration) || 60;
-  const dayBookings = state.appointments.filter(a => a.date === date && a.status !== 'rejected');
+  const dayBookings = state.appointments.filter(a => a.date === date && a.status !== 'rejected' && a.status !== 'cancelled');
   const dayBlocks = (state.manualBlocks || []).filter(b => b.date === date);
   const available = [];
   const blocked = [];
@@ -1003,7 +1136,7 @@ function renderTimes() {
       const be = timeToMinutes(b.end);
       return m < be && endWithBuffer > bs;
     });
-    const pastToday = date === new Date().toISOString().slice(0,10) && m <= (new Date().getHours()*60 + new Date().getMinutes());
+    const pastToday = date === localTodayISO() && m <= (new Date().getHours()*60 + new Date().getMinutes());
     if (!conflictBooking && !conflictBlock && !pastToday) available.push(minutesToTime(m));
     else blocked.push(minutesToTime(m));
   }
@@ -1015,11 +1148,17 @@ function renderTimes() {
     {title:'Tarde', times:available.filter(t=>timeToMinutes(t)>=12*60 && timeToMinutes(t)<18*60)},
     {title:'Noite', times:available.filter(t=>timeToMinutes(t)>=18*60)}
   ];
-  visual.innerHTML = groups.map(g => `
+  const allTimes = [...available, ...blocked];
+  const visualGroups = [
+    {title:'Manhã', times:allTimes.filter(t=>timeToMinutes(t)<12*60)},
+    {title:'Tarde', times:allTimes.filter(t=>timeToMinutes(t)>=12*60 && timeToMinutes(t)<18*60)},
+    {title:'Noite', times:allTimes.filter(t=>timeToMinutes(t)>=18*60)}
+  ];
+  visual.innerHTML = visualGroups.map(g => `
     <div class="time-group">
       <div class="time-group-title">${g.title}</div>
-      ${g.times.length ? `<div class="time-grid">${g.times.map(t=>`<button type="button" class="time-option ${t===currentSelection?'is-selected':''}" data-time="${t}" onclick="selectVisualTime('${t}')">${t}</button>`).join('')}</div>` : '<p class="text-xs text-nude-600">Sem horários livres neste período.</p>'}
-    </div>`).join('') + `<p class="text-[10px] text-nude-600">Horários indisponíveis são ocultados para facilitar a escolha. Cada atendimento reserva a duração do serviço e mais 30 minutos de intervalo.</p>`;
+      ${g.times.length ? `<div class="time-grid">${g.times.map(t=>{const free=available.includes(t);return `<button type="button" ${free?'':'disabled'} class="time-option ${t===currentSelection?'is-selected':''} ${free?'':'opacity-60'}" data-time="${t}" ${free?`onclick="selectVisualTime('${t}')"`:''} title="${free?'Horário livre':'Horário ocupado'}">${t}</button>`}).join('')}</div>` : '<p class="text-xs text-nude-600">Sem horários neste período.</p>'}
+    </div>`).join('') + `<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span><span><i class="slot-dot" style="background:#b76e79"></i>Selecionado</span></div><p class="text-[10px] text-nude-600">Os horários ocupados aparecem desativados. Cada atendimento reserva a duração do serviço e mais 30 minutos de intervalo.</p>`;
   updateSelectedTimeInfo();
 }
 
@@ -1031,18 +1170,25 @@ function selectVisualTime(time) {
   updateSelectedTimeInfo();
 }
 
+function getSelectedPaymentChoice() {
+  return document.querySelector('input[name="paymentChoice"]:checked')?.value === 'full' ? 'full' : 'deposit';
+}
 function updateBookingPaymentSummary() {
   const service = state.services.find(s=>s.id===document.getElementById('bookingServiceSelect').value);
   if (!service) return;
   const total = Number(service.price) || 100;
-  const deposit = Math.round(total * .30 * 100) / 100;
-  const balance = Math.max(0,total-deposit);
+  const choice = getSelectedPaymentChoice();
+  const dueNow = choice === 'full' ? total : Math.round(total * .15 * 100) / 100;
+  const balance = Math.max(0,Math.round((total-dueNow)*100)/100);
   document.getElementById('summaryTotal').textContent = formatMoney(total);
-  document.getElementById('summaryDeposit').textContent = formatMoney(deposit);
+  document.getElementById('summaryDeposit').textContent = formatMoney(dueNow);
   document.getElementById('summaryBalance').textContent = formatMoney(balance);
+  const label=document.getElementById('summaryPaymentLabel');
+  if(label) label.textContent=choice==='full'?'Pagamento integral':'Valor do sinal (15%)';
 }
 
 function updateSelectedTimeInfo() {
+  updateBookingSteps();
   const serviceId = document.getElementById('bookingServiceSelect').value;
   const timeVal = document.getElementById('bookingTimeSelect').value;
   const info = document.getElementById('timeSlotCalculation');
@@ -1067,25 +1213,50 @@ function minutesToTime(mins) {
   return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 
+// Normaliza telefones brasileiros, aceitando número com ou sem o código do país (+55).
+function getBrazilPhoneDigits(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) digits = digits.slice(2);
+  return digits;
+}
+
+function formatBrazilPhoneInput(value) {
+  const originalDigits = String(value || '').replace(/\D/g, '');
+  const digits = getBrazilPhoneDigits(value).slice(0, 11);
+  if (!digits) return '';
+  if (digits.length <= 2) return '(' + digits;
+  if (digits.length <= 10) return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 6) + (digits.length > 6 ? '-' + digits.slice(6) : '');
+  return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
+}
+
+function getBrazilWhatsAppNumber(value) {
+  const digits = getBrazilPhoneDigits(value);
+  return (digits.length === 10 || digits.length === 11) ? '55' + digits : '';
+}
+
 async function submitBooking() {
   const serviceId = document.getElementById('bookingServiceSelect').value;
   const date = document.getElementById('bookingDateInput').value;
   const time = document.getElementById('bookingTimeSelect').value;
   const name = document.getElementById('clientNameInput').value.trim();
   const phoneInput = document.getElementById('clientPhoneInput');
-  const phoneDigits = phoneInput.value.replace(/\D/g,'');
-  const phone = phoneDigits.length === 11 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,7)}-${phoneDigits.slice(7)}` : phoneInput.value.trim();
+  const phoneDigits = getBrazilPhoneDigits(phoneInput.value);
+  const phone = phoneDigits.length === 11
+    ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,7)}-${phoneDigits.slice(7)}`
+    : phoneDigits.length === 10
+      ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,6)}-${phoneDigits.slice(6)}`
+      : phoneInput.value.trim();
   const note = document.getElementById('clientNoteInput').value.trim();
   const service = state.services.find(s => s.id === serviceId);
 
-  if (!service || !date || !time || !name || phoneDigits.length !== 11) {
-    showToast('Preencha os campos e informe um WhatsApp válido com DDD (11 dígitos).');
+  if (!service || !date || !time || !name || ![10,11].includes(phoneDigits.length)) {
+    showToast('Preencha os campos e informe um telefone com DDD válido (10 ou 11 dígitos, com ou sem +55).');
     return;
   }
   const startM = timeToMinutes(time), duration = Number(service.duration)||60;
   const endM = startM + duration;
   const collides = state.appointments.some(b => {
-    if (b.date !== date || b.status === 'rejected') return false;
+    if (b.date !== date || b.status === 'rejected' || b.status === 'cancelled') return false;
     const bs=timeToMinutes(b.time), be=bs+(Number(b.duration)||60)+30;
     return startM < be && (endM+30) > bs;
   }) || (state.manualBlocks||[]).some(b => {
@@ -1099,12 +1270,13 @@ async function submitBooking() {
   }
 
   try {
+    const paymentChoice = getSelectedPaymentChoice();
     const result = await renataApi('book', {
-      serviceId: service.id, date, time, name, phone, note,
+      serviceId: service.id, date, time, name, phone, note, paymentChoice,
       services: state.services
     });
     const newAppointment = result.appointment;
-    state.appointments.push({ id:newAppointment.id, date:newAppointment.date, time:newAppointment.time, duration:newAppointment.duration, status:newAppointment.status });
+    state.appointments.push({...newAppointment});
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     document.getElementById('lookupTokenInput').value = newAppointment.token;
     showView('lookup');
@@ -1145,7 +1317,8 @@ async function lookupBooking() {
   const statusMap = {
     pending: { label: 'Aguardando Aprovação da Renata', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: '⏳' },
     confirmed: { label: 'Confirmado na Agenda (Horário Reservado)', color: 'bg-rose-100 text-rose-800 border-rose-200', icon: '✓' },
-    rejected: { label: 'Horário Indisponível / Recusado', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: '✕' }
+    rejected: { label: 'Horário Indisponível / Recusado', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: '✕' },
+    completed: { label: 'Atendimento realizado', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: '✓' }
   };
 
   const st = statusMap[appt.status];
@@ -1166,9 +1339,9 @@ async function lookupBooking() {
 
       <div class="booking-summary space-y-1">
         <div class="money-line"><span>Valor total</span><b>${formatMoney(appt.price)}</b></div>
-        <div class="money-line"><span>Sinal (30%)</span><b>${formatMoney(appt.depositAmount || Number(appt.price||100)*.3)}</b></div>
-        <div class="money-line"><span>Restante no atendimento</span><b>${formatMoney(appt.balanceDue ?? Number(appt.price||100)*.7)}</b></div>
-        <p class="text-[10px] text-nude-700">Sinal: ${appt.depositStatus==='approved'?'aprovado':'aguardando conferência'}.</p>
+        <div class="money-line"><span>${appt.paymentChoice==='full'?'Pagamento integral':'Sinal (15%)'}</span><b>${formatMoney(appt.depositAmount ?? Math.round(Number(appt.price||100)*.15*100)/100)}</b></div>
+        <div class="money-line"><span>Saldo restante</span><b>${formatMoney(appt.balanceDue ?? Math.max(0,Number(appt.price||100)-Number(appt.depositAmount||0)))}</b></div>
+        <p class="text-[10px] text-nude-700">Pagamento: ${appt.depositStatus==='approved'?'confirmado pela profissional':'aguardando conferência'}.</p>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-white p-3.5 rounded-xl border border-nude-200">
         <div>
@@ -1195,8 +1368,9 @@ async function lookupBooking() {
           <i class="fa-regular fa-copy text-rose-500"></i>
           <span>Copiar Link Individual</span>
         </button>
+        <a href="https://wa.me/5511974988468?text=${encodeURIComponent(`Olá, Renata! 🦋 Gostaria de solicitar um reagendamento. Meu código é ${appt.token}, procedimento: ${appt.service}, data atual: ${dateFormatted} às ${appt.time}. Pode me ajudar? 💗`)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-xs bg-white hover:bg-rose-50 text-rose-700 font-semibold px-4 py-2 rounded-xl border border-rose-200 flex items-center justify-center gap-1.5"><i class="fa-regular fa-calendar"></i><span>Solicitar reagendamento</span></a>
 
-        <a href="https://wa.me/5511974988468?text=${encodeURIComponent(`Olá, Renata! 🦋 Acabei de realizar meu agendamento pelo site.\n\nProcedimento: ${appt.service}\nData: ${dateFormatted}\nHorário: ${appt.time}\nCódigo: ${appt.token}\n\nAguardo a confirmação. Obrigada! 💗\n${shareLink}`)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl flex items-center justify-center gap-1.5">
+        <a href="https://wa.me/5511974988468?text=${encodeURIComponent(`Olá, Renata! 🦋 Acabei de realizar meu agendamento pelo site.\nProcedimento: ${appt.service}\nData: ${dateFormatted}\nHorário: ${appt.time}\nCódigo: ${appt.token}\nAguardo a confirmação. Obrigada! 💗`)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl flex items-center justify-center gap-1.5">
           <i class="fab fa-whatsapp"></i>
           <span>Enviar Confirmação no WhatsApp</span>
         </a>
@@ -1221,11 +1395,7 @@ async function loginAdmin() {
     localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = {
-        services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices,
-        appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [],
-        manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : []
-      };
+      state = { ...remote.state, services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices, appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
     } else {
       await renataApi('save-admin', { state });
     }
@@ -1258,6 +1428,37 @@ function logoutAdmin() {
   showToast('Você saiu do painel.');
 }
 
+function scrollAdminTo(id) {
+  const target = document.getElementById(id);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function adminQuickToday() {
+  const d = new Date();
+  const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const dateField = document.getElementById('adminFilterDate');
+  const statusField = document.getElementById('adminStatusFilter');
+  if (dateField) dateField.value = iso;
+  if (statusField) statusField.value = 'all';
+  renderAdmin();
+  scrollAdminTo('adminAppointmentsCard');
+}
+function adminQuickPending() {
+  const dateField = document.getElementById('adminFilterDate');
+  const statusField = document.getElementById('adminStatusFilter');
+  if (dateField) dateField.value = '';
+  if (statusField) statusField.value = 'pending';
+  renderAdmin();
+  scrollAdminTo('adminAppointmentsCard');
+}
+function adminQuickComplete() {
+  const dateField = document.getElementById('adminFilterDate');
+  const statusField = document.getElementById('adminStatusFilter');
+  if (dateField) dateField.value = '';
+  if (statusField) statusField.value = 'confirmed';
+  renderAdmin();
+  scrollAdminTo('adminAppointmentsCard');
+}
+
 function renderAdmin() {
   if (!isAdminLoggedIn) return;
 
@@ -1267,11 +1468,11 @@ function renderAdmin() {
   document.getElementById('confirmedCount').textContent = confirmed;
   document.getElementById('totalCount').textContent = state.appointments.length;
 
-  const filterDate = document.getElementById('adminFilterDate').value;
+  const filterDate = document.getElementById('adminFilterDate')?.value || '';
+  const filterStatus = document.getElementById('adminStatusFilter')?.value || 'all';
   let list = [...state.appointments];
-  if (filterDate) {
-    list = list.filter(a => a.date === filterDate);
-  }
+  if (filterDate) list = list.filter(a => a.date === filterDate);
+  if (filterStatus !== 'all') list = list.filter(a => a.status === filterStatus);
 
   list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
@@ -1282,21 +1483,23 @@ function renderAdmin() {
     listContainer.innerHTML = list.map(a => {
       const isConfirmed = a.status === 'confirmed';
       const isPending = a.status === 'pending';
+      const isCompleted = a.status === 'completed';
+      const isRejected = a.status === 'rejected';
 
       return `
-        <div class="p-4 rounded-2xl border ${isConfirmed ? 'border-rose-300 bg-rose-50/50' : (isPending ? 'border-emerald-300 bg-emerald-50/30' : 'border-nude-200 bg-white')} transition-all space-y-3">
+        <div class="p-4 rounded-2xl border ${isCompleted ? 'border-emerald-300 bg-emerald-50/50' : (isConfirmed ? 'border-rose-300 bg-rose-50/50' : (isPending ? 'border-amber-300 bg-amber-50/30' : 'border-nude-200 bg-white'))} transition-all space-y-3">
           <div class="flex justify-between items-start flex-wrap gap-2">
             <div>
               <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full ${isConfirmed ? 'bg-rose-600' : (isPending ? 'bg-emerald-500' : 'bg-gray-400')}"></span>
-                <h5 class="font-serif font-bold text-base text-nude-900">${escapeHtml(a.name)} — <span class="text-rose-600">${escapeHtml(a.service)}</span></h5>
+                <span class="w-2.5 h-2.5 rounded-full ${isCompleted ? 'bg-emerald-600' : (isConfirmed ? 'bg-rose-600' : (isPending ? 'bg-amber-500' : 'bg-gray-400'))}"></span>
+                <h5 class="font-serif font-bold text-base text-nude-900">${escapeHtml(a.name || 'Nome não informado')} — <span class="text-rose-600">${escapeHtml(a.service || 'Procedimento não informado')}</span></h5>
               </div>
               <p class="text-xs text-nude-800 mt-0.5">
-                📅 <b>${a.date.split('-').reverse().join('/')}</b> das <b>${a.time} às ${a.endTime}</b> (${a.duration} min) | WhatsApp: ${escapeHtml(a.phone)}
+                📅 <b>${a.date ? a.date.split('-').reverse().join('/') : 'Data não informada'}</b> das <b>${a.time || '--:--'} às ${a.endTime || '--:--'}</b> (${Number(a.duration)||0} min) | WhatsApp: ${escapeHtml(a.phone || 'não informado')}
               </p>
             </div>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isConfirmed ? 'bg-rose-100 text-rose-800' : (isPending ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700')}">
-              ${isConfirmed ? 'Confirmado pela Renata' : (isPending ? 'Aguardando confirmação' : 'Recusado')}
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isCompleted ? 'bg-emerald-100 text-emerald-800' : (isConfirmed ? 'bg-rose-100 text-rose-800' : (isPending ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'))}">
+              ${isCompleted ? 'Atendimento realizado' : (isConfirmed ? 'Confirmado pela Renata' : (isPending ? 'Aguardando confirmação' : 'Recusado / cancelado'))}
             </span>
           </div>
 
@@ -1305,28 +1508,26 @@ function renderAdmin() {
           <div class="admin-money space-y-2">
             <p class="text-xs font-bold uppercase tracking-wide text-rose-700">Controle financeiro</p>
             <div class="grid grid-cols-3 gap-2 text-[11px]">
-              <div><span class="block text-nude-700">Total</span><b>${formatMoney(a.price)}</b></div>
-              <div><span class="block text-nude-700">Sinal (${a.depositStatus==='approved'?'aprovado':'pendente'})</span><b>${formatMoney(a.depositAmount || (Number(a.price||100)*.3))}</b></div>
-              <div><span class="block text-nude-700">Saldo</span><b>${formatMoney(a.balanceDue ?? (Number(a.price||100)*.7))}</b></div>
+              <div><span class="block text-nude-700">Total cobrado</span><b>${formatMoney(a.price)}</b></div>
+              <div><span class="block text-nude-700">Já recebido</span><b>${formatMoneyAmount((a.payments||[]).reduce((sum,p)=>sum+Number(p.amount||0),0))}</b></div>
+              <div><span class="block text-nude-700">${a.status==='pending'?'A receber agora':'Saldo pendente'}</span><b>${formatMoneyAmount(a.status==='pending'?(a.depositAmount??a.price):(a.balanceDue??Number(a.price||0)))}</b></div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input type="number" min="0.01" step="0.01" id="payment-${a.id}" placeholder="Valor recebido hoje (R$)" class="min-w-0 flex-1 bg-white border border-nude-200 rounded-lg p-2 text-xs">
-              <button onclick="registerDayPayment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-2 text-xs font-bold">Registrar recebimento</button>
-            </div>
-            <p class="text-[11px] font-semibold ${Number(a.balanceDue||0)<=0 && a.depositStatus==='approved'?'text-emerald-700':'text-amber-700'}">Status: ${a.depositStatus==='approved' ? (Number(a.balanceDue||0)<=0?'PAGO':'PARCIAL / PENDENTE') : 'SINAL PENDENTE'}</p>
-            ${(a.payments||[]).length ? `<div class="border-t border-nude-200 pt-2 text-[10px] text-nude-700"><b>Histórico:</b>${a.payments.map(p=>`<div>${new Date(p.date).toLocaleString('pt-BR')} — ${formatMoney(p.amount)}</div>`).join('')}</div>` : ''}
+            <p class="text-[11px] text-nude-700">Modalidade escolhida: <b>${a.paymentChoice==='full'?'Pagamento integral':a.paymentChoice==='deposit'?'Sinal de 15%':'Atendimento manual'}</b> • ${a.depositStatus==='approved'?'Pagamento inicial confirmado':'Aguardando confirmação'}</p>
+            ${Number(a.balanceDue ?? 0)>0 && a.status==='confirmed' ? `<div class="flex flex-col sm:flex-row gap-2"><input type="number" min="0.01" max="${Math.max(0,Number(a.balanceDue)||0).toFixed(2)}" step="0.01" id="payment-${a.id}" placeholder="Valor recebido agora (R$)" class="min-w-0 flex-1 bg-white border border-nude-200 rounded-lg p-2 text-xs"><button onclick="registerDayPayment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-2 text-xs font-bold">Registrar pagamento</button></div>`:''}
+            <p class="text-[11px] font-semibold ${Number(a.balanceDue||0)<=0?'text-emerald-700':'text-amber-700'}">Status: ${Number(a.balanceDue||0)<=0?'PAGO':((a.payments||[]).length?'PARCIAL / PENDENTE':'AGUARDANDO PAGAMENTO')}</p>
+            ${(a.payments||[]).length ? `<div class="border-t border-nude-200 pt-2 text-[10px] text-nude-700"><b>Histórico de pagamentos:</b>${a.payments.map(p=>`<div>${new Date(p.paidAt||p.date).toLocaleString('pt-BR')} — ${formatMoneyAmount(p.amount)} (${p.type==='deposit'?'sinal':p.type==='full'?'integral':'complemento'})</div>`).join('')}</div>` : ''}
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-nude-100 text-xs">
             <div class="flex items-center gap-1.5">
-              ${!isConfirmed ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Aprovar sinal e confirmar</button>` : ''}
-              ${a.status !== 'rejected' ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Recusar</button>` : ''}
-              <button onclick="removeAppointment('${a.id}')" class="text-rose-600 hover:underline px-2 py-1"><i class="fa-solid fa-trash"></i></button>
+              ${!isConfirmed && !isCompleted && !isRejected ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Confirmar e registrar pagamento</button>` : ''}
+              ${a.status !== 'rejected' && a.status !== 'completed' ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Cancelar/recusar</button>` : ''}
+              ${a.status !== 'completed' && a.status !== 'rejected' ? `<button onclick="completeAppointment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold">Marcar como realizado</button>` : ''}
             </div>
 
-            <a href="https://wa.me/55${a.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Ol%C3%A1%20${a.name}!%20Aqui%20%C3%A9%20a%20Renata%20Stavick%20do%20Espa%C3%A7o%20Beleza.%20Sobre%20seu%20agendamento%20de%20${a.service}%20no%20dia%20${a.date.split('-').reverse().join('/')}%20%C3%A0s%20${a.time}...`)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1 shadow-sm">
-              <i class="fab fa-whatsapp"></i> Falar com Cliente
-            </a>
+            <button type="button" onclick="openAppointmentWhatsApp('${a.id}')" ${getBrazilWhatsAppNumber(a.phone)?'':'disabled'} class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1 shadow-sm">
+              <i class="fab fa-whatsapp"></i> Conversar pelo WhatsApp
+            </button>
           </div>
         </div>
       `;
@@ -1342,42 +1543,191 @@ function renderAdmin() {
       <div>
         <span class="font-bold text-nude-900 block">${escapeHtml(s.name)}</span>
         <span class="text-nude-800">${s.duration} min | ${formatMoney(s.price)}</span>
+        <label class="block mt-1 text-[10px] text-nude-700">Manutenção (dias): <input type="number" min="0" max="365" value="${Number(s.prazo_manutencao_dias)||0}" aria-label="Prazo de manutenção em dias para ${escapeHtml(s.name)}" class="w-16 border border-nude-200 rounded px-1 py-0.5" onchange="updateServiceMaintenanceDays('${s.id}',this.value)"></label>
       </div>
       <button onclick="removeService('${s.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
     </div>`).join('');
+
+  renderMaintenanceDue();
+  renderClientHistory();
+  renderFinance();
+  loadAdminFeedback();
 
   const blocksEl = document.getElementById('manualBlocksList');
   if (blocksEl) blocksEl.innerHTML = (state.manualBlocks||[]).map(b=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-nude-50 p-2 text-[10px]"><span>${b.date.split('-').reverse().join('/')} • ${b.start}–${b.end} ${escapeHtml(b.reason||'')}</span><button onclick="removeManualBlock('${b.id}')" class="text-rose-600 font-bold">Remover</button></div>`).join('') || '<p class="text-[10px] text-nude-600">Nenhum bloqueio manual.</p>';
 }
 
+function addDaysISO(isoDate, days) { const d=new Date(isoDate+'T12:00:00'); d.setDate(d.getDate()+Number(days)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function updateServiceMaintenanceDays(id, value) { const svc=state.services.find(s=>s.id===id); if(!svc)return; svc.prazo_manutencao_dias=Math.max(0,Math.min(365,Number(value)||0)); saveState(); renderAdmin(); showToast('Prazo de manutenção atualizado.'); }
+async function completeAppointment(id) {
+ const appt=state.appointments.find(a=>a.id===id);
+ if(!appt){showToast('Não encontrei esse agendamento. Atualize o painel e tente novamente.');return;}
+ if(appt.status==='completed'){showToast('Esse atendimento já está marcado como realizado.');return;}
+ if(!confirm(`Marcar o atendimento de ${appt.name} como realizado?`))return;
+ const svc=state.services.find(s=>s.id===appt.serviceId) || {};
+ const days=Number(svc.prazo_manutencao_dias)||0;
+ const completedAt=new Date().toISOString();
+ const completedDate=localTodayISO();
+ appt.status='completed';
+ appt.completedAt=completedAt;
+ appt.concluido_em=completedAt;
+ appt.prazo_manutencao_dias=days;
+ appt.data_retorno_prevista=days?addDaysISO(completedDate,days):null;
+ state.clientHistory=Array.isArray(state.clientHistory)?state.clientHistory:[];
+ state.clientHistory=state.clientHistory.filter(h=>h.appointmentId!==appt.id);
+ state.clientHistory.push({id:'hist_'+appt.id,appointmentId:appt.id,token:appt.token,name:appt.name,phone:appt.phone,service:appt.service,serviceId:appt.serviceId,completedAt,realizedDate:completedDate,maintenanceDays:days,returnDueAt:appt.data_retorno_prevista,reminderSentAt:null});
+ saveState();
+ renderAdmin();
+ showToast(days?`Atendimento concluído. Retorno previsto para ${appt.data_retorno_prevista.split('-').reverse().join('/')}.`:'Atendimento concluído. Serviço sem prazo de manutenção configurado.');
+}
+function localTodayISO() {
+ const d=new Date();
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function renderMaintenanceDue() {
+ const box=document.getElementById('maintenanceDueList'); if(!box)return;
+ const todayISO=localTodayISO();
+ const horizon=addDaysISO(todayISO,14);
+ const rows=(state.clientHistory||[]).filter(h=>h.returnDueAt && h.returnDueAt<=horizon)
+   .sort((a,b)=>String(a.returnDueAt).localeCompare(String(b.returnDueAt)));
+ box.innerHTML=rows.length?rows.map(h=>{
+   const overdue=h.returnDueAt<todayISO;
+   const dueToday=h.returnDueAt===todayISO;
+   const label=overdue?'Retorno atrasado':(dueToday?'Retorno hoje':'Próximos 14 dias');
+   const color=overdue?'bg-rose-100 text-rose-800':(dueToday?'bg-amber-100 text-amber-800':'bg-nude-100 text-nude-800');
+   const phone=getBrazilWhatsAppNumber(h.phone||'');
+   const link=phone?`<a class="inline-flex bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${h.name}! 🦋 Aqui é a Renata do Espaço Beleza. Está na época indicada para a manutenção de ${h.service}. Vamos agendar seu retorno? 💗`)}"><i class="fab fa-whatsapp mr-1"></i>Falar com cliente</a>`:'';
+   return `<div class="maintenance-card space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div class="font-bold text-sm text-nude-900">${escapeHtml(h.name)}</div><span class="${color} rounded-full px-2 py-1 text-[10px] font-bold">${label}</span></div><p class="text-xs text-nude-700">${escapeHtml(h.service)} • ${h.returnDueAt.split('-').reverse().join('/')} • WhatsApp: ${escapeHtml(h.phone||'não informado')}</p>${link}</div>`;
+ }).join(''):'<p class="text-xs text-nude-600">Nenhum retorno atrasado ou previsto para os próximos 14 dias.</p>';
+}
+function renderClientHistory() {
+ const box=document.getElementById('clientHistoryList'); if(!box)return;
+ const term=(document.getElementById('clientHistorySearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const rows=Array.isArray(state.clientHistory)?state.clientHistory:[];
+ const groups=new Map();
+ rows.forEach(h=>{
+   const key=(String(h.phone||'').replace(/\D/g,'') || String(h.name||'').trim().toLocaleLowerCase('pt-BR'));
+   if(!groups.has(key)) groups.set(key,{name:h.name||'Cliente',phone:h.phone||'',items:[]});
+   groups.get(key).items.push(h);
+ });
+ const clients=[...groups.values()].filter(c=>!term || c.name.toLocaleLowerCase('pt-BR').includes(term) || c.phone.toLocaleLowerCase('pt-BR').includes(term));
+ clients.forEach(c=>c.items.sort((a,b)=>String(b.completedAt||b.realizedDate||'').localeCompare(String(a.completedAt||a.realizedDate||''))));
+ clients.sort((a,b)=>String(b.items[0]?.completedAt||b.items[0]?.realizedDate||'').localeCompare(String(a.items[0]?.completedAt||a.items[0]?.realizedDate||'')));
+ box.innerHTML=clients.length?clients.map(c=>{
+   const latest=c.items[0];
+   const phone=getBrazilWhatsAppNumber(c.phone||'');
+   return `<article class="maintenance-card space-y-2"><div class="flex items-start justify-between gap-2"><div><h4 class="font-bold text-sm text-nude-900">${escapeHtml(c.name)}</h4><p class="text-[10px] text-nude-600">${escapeHtml(c.phone||'Telefone não informado')} • ${c.items.length} atendimento(s)</p></div>${phone?`<a class="text-emerald-700 text-xs font-bold whitespace-nowrap" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}"><i class="fab fa-whatsapp mr-1"></i>Contato</a>`:''}</div><div class="border-t border-nude-200 pt-2 space-y-1">${c.items.map(h=>`<div class="text-xs text-nude-800"><b>${escapeHtml(h.service||'Procedimento')}</b> — ${(h.realizedDate||'').split('-').reverse().join('/')} ${h.returnDueAt?`<span class="text-nude-600">• Retorno: ${h.returnDueAt.split('-').reverse().join('/')}</span>`:''}</div>`).join('')}</div></article>`;
+ }).join(''):'<p class="text-xs text-nude-600">'+(rows.length?'Nenhuma cliente encontrada para essa busca.':'Os atendimentos concluídos aparecerão aqui automaticamente.')+'</p>';
+}
+
+let feedbackRating=0;
+function openFeedbackForm(){const m=document.getElementById('feedbackModal'); if(!m)return; const sel=document.getElementById('feedbackProcedure'); sel.innerHTML='<option value="">Selecione</option>'+state.services.map(s=>`<option>${escapeHtml(s.name)}</option>`).join(''); m.classList.remove('hidden');m.classList.add('flex');}
+function closeFeedbackForm(){const m=document.getElementById('feedbackModal');if(m){m.classList.add('hidden');m.classList.remove('flex');}}
+function setFeedbackRating(n){feedbackRating=n;document.querySelectorAll('#feedbackStars button').forEach((b,i)=>{b.textContent=i<n?'★':'☆';b.setAttribute('aria-pressed',String(i<n));});}
+async function loadPublicFeedback(){const box=document.getElementById('publicFeedbackList');if(!box||!window.supabase)return;try{const client=window.supabase.createClient(RENATA_SUPABASE_URL,RENATA_SUPABASE_KEY);const {data,error}=await client.from('feedbacks').select('id,nome_cliente,procedimento,avaliacao,comentario,created_at').eq('aprovado',true).order('created_at',{ascending:false}).limit(9);if(error)throw error;box.innerHTML=data?.length?data.map(f=>`<article class="review-card"><div class="review-stars">${'★'.repeat(Number(f.avaliacao))}${'☆'.repeat(5-Number(f.avaliacao))}</div><h4 class="font-serif font-bold text-nude-900 mt-2">${escapeHtml(f.nome_cliente)}</h4><p class="text-[10px] text-rose-600 font-bold uppercase mt-1">${escapeHtml(f.procedimento)}</p><p class="text-xs text-nude-700 mt-2 leading-relaxed">“${escapeHtml(f.comentario)}”</p></article>`).join(''):'<p class="text-xs text-nude-600 text-center md:col-span-2 lg:col-span-3">Ainda não há avaliações publicadas. Seja a primeira a compartilhar sua experiência!</p>'; }catch(e){box.innerHTML='<p class="text-xs text-nude-600 text-center md:col-span-2 lg:col-span-3">As avaliações estarão disponíveis após a configuração da tabela de feedbacks no Supabase.</p>';}}
+async function submitFeedback(){const name=document.getElementById('feedbackName').value.trim(),procedure=document.getElementById('feedbackProcedure').value,comment=document.getElementById('feedbackComment').value.trim();if(name.length<2||!procedure||feedbackRating<1||comment.length<5){showToast('Preencha nome, procedimento, nota e comentário (mínimo 5 caracteres).');return;}try{const client=window.supabase.createClient(RENATA_SUPABASE_URL,RENATA_SUPABASE_KEY);const {error}=await client.from('feedbacks').insert({nome_cliente:name,procedimento:procedure,avaliacao:feedbackRating,comentario:comment,aprovado:false});if(error)throw error;closeFeedbackForm();document.getElementById('feedbackName').value='';document.getElementById('feedbackComment').value='';feedbackRating=0;setFeedbackRating(0);showToast('Obrigada! Sua avaliação foi enviada para aprovação. 💗');}catch(e){showToast('Não foi possível enviar. Execute o SQL de feedbacks no Supabase.');}}
+async function loadAdminFeedback(){const box=document.getElementById('adminFeedbackList');if(!box||!isAdminLoggedIn)return;try{const r=await renataApi('feedback-admin-list');box.innerHTML=r.feedbacks?.length?r.feedbacks.map(f=>`<div class="maintenance-card space-y-2"><div class="flex flex-wrap justify-between gap-2"><b class="text-sm">${escapeHtml(f.nome_cliente)}</b><span class="review-stars">${'★'.repeat(Number(f.avaliacao)||0)}</span></div><div class="flex items-center gap-2"><p class="text-[10px] text-rose-600">${escapeHtml(f.procedimento)}</p><span class="rounded-full px-2 py-0.5 text-[9px] font-bold ${f.aprovado?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${f.aprovado?'Publicada':'Aguardando aprovação'}</span></div><p class="text-xs">${escapeHtml(f.comentario)}</p><p class="text-[10px] text-nude-600">${f.created_at?new Date(f.created_at).toLocaleDateString('pt-BR'):''}</p><div class="flex flex-wrap gap-2">${!f.aprovado?`<button onclick="moderateFeedback('${f.id}','approve')" class="bg-emerald-600 text-white rounded-lg px-3 py-1.5 text-xs">Aprovar e publicar</button>`:`<button onclick="moderateFeedback('${f.id}','hide')" class="bg-amber-100 text-amber-900 rounded-lg px-3 py-1.5 text-xs">Ocultar</button>`}<button onclick="moderateFeedback('${f.id}','delete')" class="bg-gray-200 text-gray-800 rounded-lg px-3 py-1.5 text-xs">Excluir</button></div></div>`).join(''):'<p class="text-xs text-nude-600">Nenhuma avaliação recebida ainda.</p>';}catch(e){box.innerHTML='<p class="text-xs text-amber-700">A moderação ficará disponível após aplicar a atualização do Supabase.</p>';}}
+async function moderateFeedback(id,action){try{await renataApi('feedback-admin-moderate',{feedbackId:id,moderation:action});await loadAdminFeedback();await loadPublicFeedback();showToast(action==='approve'?'Avaliação aprovada e publicada.':(action==='hide'?'Avaliação ocultada do site.':'Avaliação excluída.'));}catch(e){showToast(e.message||'Não foi possível moderar a avaliação.');}}
+
 function setAppointmentStatus(id, status) {
   const appt = state.appointments.find(a => a.id === id);
-  if (appt) {
-    if (status === 'confirmed') {
-      appt.depositStatus = 'approved';
-      appt.depositApprovedAt = new Date().toISOString();
-      appt.status = 'confirmed';
-    } else appt.status = status;
-    saveState(); renderAdmin();
-    showToast(status === 'confirmed' ? 'Sinal aprovado e agendamento confirmado. Confira o recebimento no dia.' : 'Status atualizado.');
-  }
+  if (!appt) return;
+  if (status === 'confirmed') {
+    if (appt.status === 'confirmed' || appt.status === 'completed') { showToast('Este agendamento já foi confirmado.'); return; }
+    const total=Math.max(0,Number(appt.price)||0);
+    const choice=appt.paymentChoice==='full'?'full':'deposit';
+    const initialAmount=choice==='full'?total:Number(appt.depositAmount ?? Math.round(total*.15*100)/100);
+    if (initialAmount<=0) { showToast('Não foi possível identificar o valor do pagamento.'); return; }
+    appt.payments=Array.isArray(appt.payments)?appt.payments:[];
+    const paidAt=new Date().toISOString();
+    appt.payments.push({id:'pay_'+appt.id+'_initial',amount:initialAmount,date:paidAt,paidAt,type:choice,source:'booking_confirmation'});
+    appt.depositAmount=initialAmount;
+    appt.depositStatus='approved';
+    appt.depositApprovedAt=paidAt;
+    appt.status='confirmed';
+    const paid=appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    appt.balanceDue=Math.max(0,Math.round((total-paid)*100)/100);
+    appt.paymentStatus=appt.balanceDue<=0?'paid':'partial';
+    appt.initialPaymentRecorded=true;
+  } else appt.status = status;
+  saveState(); renderAdmin(); renderTimes();
+  showToast(status === 'confirmed' ? 'Agendamento confirmado e pagamento inicial registrado no Financeiro.' : 'Status atualizado.');
 }
 
 function registerDayPayment(id) {
   const appt = state.appointments.find(a=>a.id===id);
   const field = document.getElementById('payment-'+id);
-  const amount = Number(field?.value);
+  const amount = Math.round(Number(field?.value)*100)/100;
   if (!appt || !Number.isFinite(amount) || amount<=0) { showToast('Informe um valor recebido válido.'); return; }
-  if (appt.status !== 'confirmed' || appt.depositStatus !== 'approved') { showToast('Aprove o sinal e confirme o agendamento antes de registrar o pagamento do atendimento.'); return; }
-  appt.payments = Array.isArray(appt.payments) ? appt.payments : [];
-  appt.payments.push({amount, date:new Date().toISOString(), type:'day_payment'});
-  const paid = appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
-  const total = Number(appt.price||100);
-  const deposit = appt.depositStatus==='approved' ? Number(appt.depositAmount||total*.3) : 0;
-  appt.balanceDue = Math.max(0, Math.round((total-deposit-paid)*100)/100);
-  appt.paymentStatus = appt.balanceDue<=0 && appt.depositStatus==='approved' ? 'paid' : (paid>0?'partial':'pending');
+  if (appt.status !== 'confirmed' && appt.status !== 'completed') { showToast('Confirme o agendamento antes de registrar pagamentos complementares.'); return; }
+  appt.payments=Array.isArray(appt.payments)?appt.payments:[];
+  let paid=appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+  const total=Math.max(0,Number(appt.price)||0);
+  let balance=Math.max(0,Math.round((total-paid)*100)/100);
+  let legacyPayment=null;
+  if (!appt.payments.length && appt.depositStatus==='approved' && Number(appt.depositAmount)>0) {
+    const legacyDate=appt.depositApprovedAt||appt.createdAt||new Date().toISOString();
+    const legacyAmount=Math.min(total,Number(appt.depositAmount));
+    legacyPayment={id:'pay_'+appt.id+'_legacy',amount:legacyAmount,date:legacyDate,paidAt:legacyDate,type:appt.paymentChoice==='full'?'full':'deposit',source:'legacy_migration'};
+    paid=legacyAmount; balance=Math.max(0,Math.round((total-paid)*100)/100);
+  }
+  if (amount>balance+0.009) { showToast(`O saldo restante é ${formatMoneyAmount(balance)}. Informe um valor igual ou menor.`); return; }
+  if(legacyPayment) appt.payments.push(legacyPayment);
+  const paidAt=new Date().toISOString();
+  appt.payments.push({id:'pay_'+appt.id+'_'+Date.now(),amount,date:paidAt,paidAt,type:'complement',source:'admin_manual'});
+  paid=appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+  appt.balanceDue=Math.max(0,Math.round((total-paid)*100)/100);
+  appt.paymentStatus=appt.balanceDue<=0?'paid':'partial';
   saveState(); renderAdmin();
-  showToast('Recebimento registrado e saldo atualizado.');
+  showToast('Pagamento registrado. O saldo e o Financeiro foram atualizados.');
+}
+
+function paymentDateISO(payment) {
+  const value=payment.paidAt||payment.date||payment.createdAt||'';
+  if (!value) return '';
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function getFinancePayments() {
+  const rows=[];
+  (state.appointments||[]).forEach(a=>(Array.isArray(a.payments)?a.payments:[]).forEach(p=>{
+    const date=paymentDateISO(p); const amount=Number(p.amount)||0;
+    if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
+  }));
+  return rows;
+}
+function renderFinance() {
+  const monthField=document.getElementById('financeMonth'); if(!monthField)return;
+  if(!monthField.value){const d=new Date();monthField.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
+  const month=monthField.value; const payments=getFinancePayments().filter(p=>p.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
+  const total=payments.reduce((sum,p)=>sum+p.amount,0);
+  const sumType=t=>payments.filter(p=>p.type===t).reduce((sum,p)=>sum+p.amount,0);
+  const completed=(state.appointments||[]).filter(a=>a.status==='completed' && String(a.completedAt||a.concluido_em||'').slice(0,7)===month).length;
+  const money=id=>{const el=document.getElementById(id);if(el)el.textContent=formatMoney(payments.filter(p=>p.type===id).reduce((sum,p)=>sum+p.amount,0));};
+  document.getElementById('financeMonthTotal').textContent=formatMoneyAmount(total);
+  document.getElementById('financeMonthCount').textContent=`${payments.length} pagamento(s) registrado(s)`;
+  document.getElementById('financeDeposits').textContent=formatMoneyAmount(sumType('deposit'));
+  document.getElementById('financeFull').textContent=formatMoneyAmount(sumType('full'));
+  document.getElementById('financeComplements').textContent=formatMoneyAmount(sumType('complement'));
+  document.getElementById('financeCompleted').textContent=String(completed);
+  const weeks=document.getElementById('financeWeeks');
+  const [year,mon]=month.split('-').map(Number); const firstOffset=(new Date(year,mon-1,1).getDay()+6)%7;
+  const groups=new Map();
+  payments.forEach(p=>{const day=Number(p.date.slice(8,10));const week=Math.floor((day-1+firstOffset)/7)+1;groups.set(week,(groups.get(week)||0)+p.amount);});
+  const lastDay=new Date(year,mon,0).getDate(); const maxWeek=Math.floor((lastDay-1+firstOffset)/7)+1;
+  weeks.innerHTML=Array.from({length:maxWeek},(_,i)=>{const w=i+1;const amount=groups.get(w)||0;const start=Math.max(1,(w-1)*7+1-firstOffset);const end=Math.min(lastDay,w*7-firstOffset);return `<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana ${w} • ${String(start).padStart(2,'0')}–${String(end).padStart(2,'0')}</span><b>${formatMoneyAmount(amount)}</b></div>`;}).join('');
+  const details=document.getElementById('financePayments');
+  details.innerHTML=payments.length?payments.map(p=>`<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">${escapeHtml(p.name)}</b><p class="text-[10px] text-nude-700">${escapeHtml(p.service)} • ${p.date.split('-').reverse().join('/')}</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">${formatMoneyAmount(p.amount)}</b><p class="text-[10px] text-nude-600">${p.type==='deposit'?'Sinal':p.type==='full'?'Integral':'Complemento'}</p></div></div>`).join(''):'<p class="text-xs text-nude-600">Nenhum pagamento registrado neste mês.</p>';
+}
+function openAppointmentWhatsApp(id) {
+  const appt=state.appointments.find(a=>a.id===id); if(!appt)return;
+  const phone=getBrazilWhatsAppNumber(appt.phone||''); if(!phone){showToast('Este agendamento não possui um WhatsApp válido cadastrado.');return;}
+  const date=appt.date?appt.date.split('-').reverse().join('/'):'data não informada';
+  const suggested=`Olá, ${appt.name||'tudo bem'}? Aqui é a Renata do Espaço Beleza. Estou entrando em contato sobre seu agendamento de ${appt.service||'procedimento'} no dia ${date} às ${appt.time||'horário combinado'}. Gostaria de conversar sobre uma possível alteração de data ou horário. Podemos combinar?`;
+  const message=window.prompt('Edite a mensagem antes de abrir o WhatsApp:',suggested);
+  if(message===null)return;
+  const url=`https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  window.open(url,'_blank','noopener,noreferrer');
 }
 
 function addManualBlock() {
@@ -1386,7 +1736,11 @@ function addManualBlock() {
   const end=document.getElementById('manualBlockEnd').value;
   const reason=document.getElementById('manualBlockReason').value.trim();
   if(!date||!start||!end||timeToMinutes(end)<=timeToMinutes(start)){showToast('Confira a data e o período do bloqueio.');return;}
+  const overlapsAppointment=state.appointments.some(a=>a.date===date && a.status!=='rejected' && a.status!=='cancelled' && timeToMinutes(start)<timeToMinutes(a.time)+(Number(a.duration)||60)+30 && timeToMinutes(end)>timeToMinutes(a.time));
+  if(overlapsAppointment){showToast('Já existe um atendimento nesse período. Não é possível bloquear por cima de um agendamento.');return;}
   state.manualBlocks=state.manualBlocks||[];
+  const overlapsBlock=state.manualBlocks.some(b=>b.date===date && timeToMinutes(start)<timeToMinutes(b.end) && timeToMinutes(end)>timeToMinutes(b.start));
+  if(overlapsBlock){showToast('Esse período já está total ou parcialmente bloqueado.');return;}
   state.manualBlocks.push({id:'blk'+Date.now(),date,start,end,reason});
   saveState();renderAdmin();showToast('Período bloqueado na agenda.');
 }
@@ -1396,11 +1750,15 @@ function removeManualBlock(id) {
 }
 
 function removeAppointment(id) {
-  if (!confirm('Deseja realmente remover este agendamento?')) return;
-  state.appointments = state.appointments.filter(a => a.id !== id);
+  const appt=state.appointments.find(a=>a.id===id);
+  if (!appt || !confirm('Deseja cancelar este agendamento? O registro será preservado no histórico.')) return;
+  appt.status='rejected';
+  appt.cancelledAt=new Date().toISOString();
+  appt.adminNote=appt.adminNote||'Cancelado pela administração';
   saveState();
   renderAdmin();
-  showToast('Agendamento removido.');
+  renderTimes();
+  showToast('Agendamento cancelado. O registro foi preservado.');
 }
 
 function addManualBooking() {
@@ -1434,12 +1792,14 @@ function addManualBooking() {
     time: time,
     endTime: minutesToTime(endM),
     name: name,
-    phone: phone || '(11) 97498-8468',
+    phone: phone.trim(),
     note: 'Agendamento cadastrado diretamente pela Renata (Manual/WhatsApp)',
     status: 'confirmed',
-    depositStatus: 'approved',
+    depositStatus: 'pending',
+    paymentChoice: 'manual',
     depositAmount: 0,
     balanceDue: Number(service.price)||100,
+    paymentStatus: 'pending',
     payments: [],
     createdAt: new Date().toISOString()
   };
@@ -1468,7 +1828,8 @@ function addService() {
     name: name,
     description: 'Procedimento realizado com atenção e riqueza de detalhes no Espaço Beleza.',
     price: (!Number.isFinite(price) || price <= 0) ? 100 : price,
-    duration: duration
+    duration: duration,
+    prazo_manutencao_dias: Math.max(0, Math.min(365, Number(document.getElementById('newServiceMaintenanceDays').value)||0))
   };
 
   state.services.push(newService);
@@ -1481,6 +1842,7 @@ function addService() {
   document.getElementById('newServiceName').value = '';
   document.getElementById('newServicePrice').value = '';
   document.getElementById('newServiceDuration').value = '';
+  document.getElementById('newServiceMaintenanceDays').value = '';
 }
 
 function removeService(id) {
@@ -1535,11 +1897,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   try {
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = {
-        services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices,
-        appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [],
-        manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : []
-      };
+      state = { ...remote.state, services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices, appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
     isAdminLoggedIn = true;
@@ -1555,4 +1913,3 @@ window.addEventListener('DOMContentLoaded', async () => {
 </script>
 </body>
 </html>
-Exibindo Site-Renata-Stavick-Borboletas-Lentas-18s.html…
