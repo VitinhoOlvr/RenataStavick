@@ -684,6 +684,25 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
 <b>Agenda sincronizada:</b> agendamentos, serviços e bloqueios são salvos online e atualizados entre os dispositivos. O acesso continua sendo somente pela senha da Renata.
       </div>
+<div id="renataAdminTabs" class="sticky top-2 z-30 rounded-2xl border border-nude-200 bg-white/95 backdrop-blur p-2 shadow-sm">
+  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+    <button type="button" data-admin-tab="agenda" onclick="switchRenataAdminTab('agenda')" class="renata-tab active rounded-xl px-3 py-3 text-xs font-bold">🗓️ Agenda</button>
+    <button type="button" data-admin-tab="encaixes" onclick="switchRenataAdminTab('encaixes')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">＋ Encaixes</button>
+    <button type="button" data-admin-tab="agendamentos" onclick="switchRenataAdminTab('agendamentos')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">📋 Agendamentos</button>
+    <button type="button" data-admin-tab="financeiro" onclick="switchRenataAdminTab('financeiro')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">💰 Financeiro</button>
+    <button type="button" data-admin-tab="historico" onclick="switchRenataAdminTab('historico')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">📚 Histórico</button>
+  </div>
+</div>
+<style>
+#renataAdminTabs .renata-tab{background:#faf7f4;color:#69574f;border:1px solid #eadfd8;min-height:44px}#renataAdminTabs .renata-tab.active{background:#e9a6b5;color:#fff;border-color:#e9a6b5}#renataAdminTabPanels{display:grid;gap:1rem}#renataAdminTabPanels>.renata-tab-panel{display:none;min-width:0}#renataAdminTabPanels>.renata-tab-panel.active{display:grid;gap:1rem}.renata-day-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.75rem}.renata-day-tools button{border:1px solid #eadfd8;border-radius:999px;padding:.55rem .85rem;font-size:.75rem;font-weight:700;background:#faf7f4;color:#69574f}
+</style>
+<div id="renataAdminTabPanels">
+ <section id="renataTabAgenda" class="renata-tab-panel active"></section>
+ <section id="renataTabEncaixes" class="renata-tab-panel"></section>
+ <section id="renataTabAgendamentos" class="renata-tab-panel"></section>
+ <section id="renataTabFinanceiro" class="renata-tab-panel"></section>
+ <section id="renataTabHistorico" class="renata-tab-panel"></section>
+</div>
 
 <!-- Resumo de Estatísticas -->
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -752,10 +771,11 @@ Selecione uma categoria e depois o procedimento desejado.
 <h3 class="font-serif text-xl text-nude-900">Solicitações e Compromissos</h3>
 <div class="flex items-center gap-2">
 <input class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" id="adminFilterDate" onchange="renderAdmin()" type="date" aria-label="Filtrar por data"/>
-<select id="adminStatusFilter" value="active" onchange="renderAdmin()" class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" aria-label="Filtrar por status"><option value="active">Ativos (sem cancelados)</option><option value="active">Ativos (sem cancelados)</option><option value="all">Todos os status</option><option value="pending">Pendentes</option><option value="confirmed">Confirmados</option><option value="completed">Concluídos</option><option value="rejected">Recusados/cancelados</option></select>
+<select id="adminStatusFilter" value="active" onchange="renderAdmin()" class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" aria-label="Filtrar por status"><option value="active">Ativos (sem cancelados)</option><option value="all">Todos os status</option><option value="pending">Pendentes</option><option value="confirmed">Confirmados</option><option value="completed">Concluídos</option><option value="rejected">Recusados/cancelados</option></select>
 <button class="text-xs bg-nude-100 hover:bg-nude-200 px-3 py-1.5 rounded-xl font-medium" onclick="renderAdmin()">Atualizar</button>
 </div>
 </div>
+<div class="renata-day-tools"><span class="text-xs font-bold text-nude-800">Dia:</span><button type="button" onclick="setAdminDay(-1)">← Anterior</button><button type="button" onclick="setAdminToday()">Hoje</button><button type="button" onclick="setAdminDay(1)">Próximo →</button><button type="button" onclick="showAllAdminDays()">Ver todos</button></div>
 <div class="space-y-3" id="adminAppointmentsList">
 </div>
 </div>
@@ -1583,6 +1603,61 @@ function adminQuickComplete() {
   scrollAdminTo('adminAppointmentsCard');
 }
 
+let renataAdminTabsReady=false;
+function switchRenataAdminTab(tab,refresh=true){
+  const ids={agenda:'renataTabAgenda',encaixes:'renataTabEncaixes',agendamentos:'renataTabAgendamentos',financeiro:'renataTabFinanceiro',historico:'renataTabHistorico'};
+  Object.entries(ids).forEach(([key,id])=>{const panel=document.getElementById(id);if(panel)panel.classList.toggle('active',key===tab);});
+  const apptCard=document.getElementById('adminAppointmentsList')?.closest('.bg-white');
+  if(apptCard){const destination=document.getElementById(tab==='agendamentos'?'renataTabAgendamentos':'renataTabAgenda');destination?.appendChild(apptCard);}
+  if(refresh&&renataAdminTabsReady&&(tab==='agenda'||tab==='agendamentos')){const date=document.getElementById('adminFilterDate'),status=document.getElementById('adminStatusFilter');if(tab==='agenda'){if(date&&!date.value){const d=new Date();date.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}if(status)status.value='active';}else{if(date)date.value='';if(status)status.value='all';}renderAdmin();}
+  document.querySelectorAll('#renataAdminTabs [data-admin-tab]').forEach(btn=>btn.classList.toggle('active',btn.dataset.adminTab===tab));
+  try{localStorage.setItem('renataAdminTab',tab);}catch(e){}
+}
+function initRenataAdminTabs(){
+  if(renataAdminTabsReady)return;
+  const panels={agenda:document.getElementById('renataTabAgenda'),encaixes:document.getElementById('renataTabEncaixes'),agendamentos:document.getElementById('renataTabAgendamentos'),financeiro:document.getElementById('renataTabFinanceiro'),historico:document.getElementById('renataTabHistorico')};
+  if(!panels.agenda||!panels.encaixes||!panels.agendamentos||!panels.financeiro||!panels.historico)return;
+  const move=(el,panel)=>{if(el&&panel)panel.appendChild(el);};
+  const stats=document.getElementById('pendingCount')?.closest('.grid');
+  const apptCard=document.getElementById('adminAppointmentsList')?.closest('.bg-white');
+  const manualCard=document.getElementById('manualName')?.closest('.bg-white');
+  const finance=document.getElementById('adminFinanceCard');
+  const history=document.getElementById('adminClientHistoryCard');
+  const maintenance=document.getElementById('adminMaintenanceCard');
+  const feedback=document.getElementById('adminFeedbackCard');
+  const blocks=document.getElementById('adminBlockCard');
+  const services=document.getElementById('adminServicesCard');
+  move(stats,panels.agenda); move(apptCard,panels.agendamentos); move(manualCard,panels.encaixes); move(finance,panels.financeiro);
+  [history,maintenance,feedback,blocks,services].forEach(el=>move(el,panels.historico));
+  const date=document.getElementById('adminFilterDate');
+  if(date&&!date.value){const now=new Date();date.value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
+  renataAdminTabsReady=true;
+  let saved='agenda';try{saved=localStorage.getItem('renataAdminTab')||'agenda';}catch(e){}
+  if(saved==='agendamentos'){const date=document.getElementById('adminFilterDate'),status=document.getElementById('adminStatusFilter');if(date)date.value='';if(status)status.value='all';}
+  switchRenataAdminTab(saved in {agenda:1,encaixes:1,agendamentos:1,financeiro:1,historico:1}?saved:'agenda',false);
+}
+function setAdminToday(){const el=document.getElementById('adminFilterDate');if(!el)return;const d=new Date();el.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderAdmin();}
+function setAdminDay(delta){const el=document.getElementById('adminFilterDate');if(!el)return;const d=el.value?new Date(el.value+'T12:00:00'):new Date();d.setDate(d.getDate()+delta);el.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderAdmin();}
+function showAllAdminDays(){const el=document.getElementById('adminFilterDate');if(el)el.value='';renderAdmin();}
+function editAppointment(id){
+ const a=(state.appointments||[]).find(x=>String(x.id)===String(id));if(!a)return;
+ const name=prompt('Nome da cliente:',a.name||'');if(name===null)return;
+ const phone=prompt('WhatsApp:',a.phone||'');if(phone===null)return;
+ const serviceName=prompt('Procedimento(s):',a.service||'');if(serviceName===null)return;
+ const date=prompt('Data (AAAA-MM-DD):',a.date||'');if(date===null)return;
+ const time=prompt('Horário (HH:MM):',a.time||'');if(time===null)return;
+ const priceText=prompt('Valor total do atendimento (R$):',String(Number(a.price)||0));if(priceText===null)return;
+ const price=Number(String(priceText).replace(',','.'));if(!Number.isFinite(price)||price<0){showToast('Informe um valor válido.');return;}
+ const note=prompt('Observações:',a.note||'');if(note===null)return;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){showToast('Data ou horário inválido.');return;}
+ const start=timeToMinutes(time),duration=Math.max(1,Number(a.duration)||60),end=start+duration;
+ const conflict=(state.appointments||[]).some(b=>String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(b.status)&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||(state.manualBlocks||[]).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+ if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
+ a.name=name.trim();a.phone=phone.trim();a.service=serviceName.trim();const matched=(state.services||[]).find(x=>String(x.name).trim().toLocaleLowerCase('pt-BR')===a.service.toLocaleLowerCase('pt-BR'));if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];a.duration=Number(matched.duration)||duration;}a.date=date;a.time=time;a.endTime=minutesToTime(start+(Number(a.duration)||duration));a.price=Math.round(price*100)/100;a.note=note.trim();
+ if(a.status==='completed'){a.realizedDate=a.realizedDate||date;a.completedAt=a.completedAt||new Date().toISOString();}
+ saveState();renderAdmin();renderTimes();showToast('Agendamento atualizado e sincronizado.');
+}
+
 function renderAdmin() {
   const manualPrimary=document.getElementById('manualService');
   const manualExtra=document.getElementById('manualAdditionalService');
@@ -1590,6 +1665,7 @@ function renderAdmin() {
   if(manualExtra){const current=manualExtra.value;const primary=manualPrimary?.value||'';manualExtra.innerHTML='<option value="">Nenhum adicional</option>'+state.services.filter(s=>s.id!==primary).map(s=>`<option value="${s.id}">${escapeHtml(s.name)} — ${formatMoney(s.price)} (${s.duration} min)</option>`).join('');if(state.services.some(s=>s.id===current&&s.id!==primary))manualExtra.value=current;}
 
   if (!isAdminLoggedIn) return;
+  initRenataAdminTabs();
 
   const pending = state.appointments.filter(a => a.status === 'pending').length;
   const confirmed = state.appointments.filter(a => a.status === 'confirmed').length;
@@ -1649,10 +1725,11 @@ function renderAdmin() {
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-nude-100 text-xs">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="editAppointment('${a.id}')" class="bg-nude-100 hover:bg-nude-200 text-nude-800 px-3 py-1.5 rounded-xl font-semibold">Editar dados</button>
               ${!isConfirmed && !isCompleted && !isRejected ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Confirmar agendamento</button>` : ''}
-              ${a.status !== 'rejected' && a.status !== 'completed' ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Cancelar/recusar</button>` : ''}
-              ${a.status !== 'completed' && a.status !== 'rejected' ? `<button onclick="completeAppointment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold">Marcar como realizado</button>` : ''}
+              ${!isRejected && !isCompleted ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Cancelar/recusar</button>` : ''}
+              ${!isCompleted && !isRejected ? `<button onclick="completeAppointment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold">Marcar como realizado</button>` : ''}
             </div>
 
             <button type="button" onclick="openAppointmentWhatsApp('${a.id}')" ${getBrazilWhatsAppNumber(a.phone)?'':'disabled'} class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1 shadow-sm">
