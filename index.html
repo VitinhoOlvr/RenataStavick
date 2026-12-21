@@ -1214,19 +1214,19 @@ function renderTimes() {
   const available = [];
   const blocked = [];
   const startOfDay = 8 * 60, endOfDay = 19 * 60;
-  // Grade de 30 minutos. Intervalo de 30 min após cada atendimento,
-  // conforme a regra definida para a agenda da Renata.
+  // Grade de 30 minutos. Um atendimento pode começar exatamente
+  // quando o anterior termina; só há conflito se os períodos se sobrepõem.
   for (let m = startOfDay; m <= endOfDay; m += 30) {
-    const endWithBuffer = m + duration + 30;
+    const proposedEnd = m + duration;
     const conflictBooking = dayBookings.some(b => {
       const bs = timeToMinutes(b.time);
-      const be = bs + (Number(b.duration) || 60) + 30;
-      return m < be && endWithBuffer > bs;
+      const be = bs + (Number(b.duration) || 60);
+      return m < be && proposedEnd > bs;
     });
     const conflictBlock = dayBlocks.some(b => {
       const bs = timeToMinutes(b.start);
       const be = timeToMinutes(b.end);
-      return m < be && endWithBuffer > bs;
+      return m < be && proposedEnd > bs;
     });
     const pastToday = date === localTodayISO() && m <= (new Date().getHours()*60 + new Date().getMinutes());
     if (!conflictBooking && !conflictBlock && !pastToday) available.push(minutesToTime(m));
@@ -1250,7 +1250,7 @@ function renderTimes() {
     <div class="time-group">
       <div class="time-group-title">${g.title}</div>
       ${g.times.length ? `<div class="time-grid">${g.times.map(t=>{const free=available.includes(t);return `<button type="button" ${free?'':'disabled'} class="time-option ${t===currentSelection?'is-selected':''} ${free?'':'opacity-60'}" data-time="${t}" ${free?`onclick="selectVisualTime('${t}')"`:''} title="${free?'Horário livre':'Horário ocupado'}">${t}</button>`}).join('')}</div>` : '<p class="text-xs text-nude-600">Sem horários neste período.</p>'}
-    </div>`).join('') + `<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span><span><i class="slot-dot" style="background:#b76e79"></i>Selecionado</span></div><p class="text-[10px] text-nude-600">Os horários ocupados aparecem desativados. Cada atendimento reserva a duração do serviço e mais 30 minutos de intervalo.</p>`;
+    </div>`).join('') + `<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span><span><i class="slot-dot" style="background:#b76e79"></i>Selecionado</span></div><p class="text-[10px] text-nude-600">Os horários ocupados aparecem desativados. Cada atendimento reserva somente a duração do procedimento.</p>`;
   updateSelectedTimeInfo();
 }
 
@@ -1350,11 +1350,11 @@ async function submitBooking() {
   const endM = startM + duration;
   const collides = state.appointments.some(b => {
     if (b.date !== date || b.status === 'rejected' || b.status === 'cancelled') return false;
-    const bs=timeToMinutes(b.time), be=bs+(Number(b.duration)||60)+30;
-    return startM < be && (endM+30) > bs;
+    const bs=timeToMinutes(b.time), be=bs+(Number(b.duration)||60);
+    return startM < be && endM > bs;
   }) || (state.manualBlocks||[]).some(b => {
     if (b.date !== date) return false;
-    return startM < timeToMinutes(b.end) && (endM+30) > timeToMinutes(b.start);
+    return startM < timeToMinutes(b.end) && endM > timeToMinutes(b.start);
   });
   if (collides) {
     showToast('Esse horário acabou de ficar indisponível. Escolha outro, por favor.');
@@ -1866,7 +1866,7 @@ function addManualBlock() {
   const end=document.getElementById('manualBlockEnd').value;
   const reason=document.getElementById('manualBlockReason').value.trim();
   if(!date||!start||!end||timeToMinutes(end)<=timeToMinutes(start)){showToast('Confira a data e o período do bloqueio.');return;}
-  const overlapsAppointment=state.appointments.some(a=>a.date===date && a.status!=='rejected' && a.status!=='cancelled' && timeToMinutes(start)<timeToMinutes(a.time)+(Number(a.duration)||60)+30 && timeToMinutes(end)>timeToMinutes(a.time));
+  const overlapsAppointment=state.appointments.some(a=>a.date===date && a.status!=='rejected' && a.status!=='cancelled' && timeToMinutes(start)<timeToMinutes(a.time)+(Number(a.duration)||60) && timeToMinutes(end)>timeToMinutes(a.time));
   if(overlapsAppointment){showToast('Já existe um atendimento nesse período. Não é possível bloquear por cima de um agendamento.');return;}
   state.manualBlocks=state.manualBlocks||[];
   const overlapsBlock=state.manualBlocks.some(b=>b.date===date && timeToMinutes(start)<timeToMinutes(b.end) && timeToMinutes(end)>timeToMinutes(b.start));
@@ -1908,7 +1908,7 @@ function addManualBooking() {
   const token = Math.random().toString(36).substring(2, 10);
   const startM = timeToMinutes(time);
   const endM = startM + service.duration;
-  const conflict = state.appointments.some(b=>b.date===date && b.status!=='rejected' && startM < timeToMinutes(b.time)+(Number(b.duration)||60)+30 && endM+30 > timeToMinutes(b.time)) || (state.manualBlocks||[]).some(b=>b.date===date && startM < timeToMinutes(b.end) && endM+30 > timeToMinutes(b.start));
+  const conflict = state.appointments.some(b=>b.date===date && b.status!=='rejected' && startM < timeToMinutes(b.time)+(Number(b.duration)||60) && endM > timeToMinutes(b.time)) || (state.manualBlocks||[]).some(b=>b.date===date && startM < timeToMinutes(b.end) && endM > timeToMinutes(b.start));
   if(conflict){showToast('Este período conflita com outro atendimento ou bloqueio.');return;}
 
   const appt = {
