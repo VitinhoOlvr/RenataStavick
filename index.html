@@ -696,7 +696,7 @@ Selecione uma categoria e depois o procedimento desejado.
 </div>
 <div class="bg-white p-5 rounded-2xl border border-nude-200 shadow-sm flex justify-between items-center">
 <div>
-<p class="text-xs text-nude-800 font-medium">Confirmados (Vermelho)</p>
+<p class="text-xs text-nude-800 font-medium">Confirmados</p>
 <p class="text-3xl font-serif font-bold text-rose-600" id="confirmedCount">0</p>
 </div>
 <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-lg font-bold">✓</div>
@@ -725,14 +725,14 @@ Selecione uma categoria e depois o procedimento desejado.
 </div>
 <div id="adminFinanceCard" class="bg-white p-5 sm:p-6 rounded-3xl border border-nude-200 shadow-sm space-y-4">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div><span class="text-xs font-bold uppercase tracking-widest text-rose-500">Controle de recebimentos</span><h3 class="font-serif text-xl text-nude-900">Financeiro</h3><p class="text-xs text-nude-700">Veja somente os valores efetivamente recebidos. Ao confirmar um agendamento, o sistema registra como recebido o valor escolhido; confirme somente depois de conferir o pagamento.</p></div>
+    <div><span class="text-xs font-bold uppercase tracking-widest text-rose-500">Controle de recebimentos</span><h3 class="font-serif text-xl text-nude-900">Financeiro</h3><p class="text-xs text-nude-700">Agendamentos pendentes ou confirmados não entram como receita. Ao marcar um atendimento como realizado, o valor total do serviço é contabilizado uma única vez.</p></div>
     <label class="text-xs font-bold text-nude-800">Mês <input id="financeMonth" type="month" onchange="renderFinance()" class="ml-1 rounded-xl border border-nude-200 bg-nude-50 px-3 py-2"></label>
   </div>
   <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4"><p class="text-[10px] font-bold uppercase tracking-widest text-rose-700">Total recebido no mês</p><p id="financeMonthTotal" class="font-serif text-3xl font-bold text-nude-900">R$ 0,00</p><p id="financeMonthCount" class="text-xs text-nude-700 mt-1">0 recebimentos</p></div>
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
     <div class="admin-money"><span class="block text-nude-700">Sinais (15%)</span><b id="financeDeposits">R$ 0,00</b></div>
     <div class="admin-money"><span class="block text-nude-700">Integrais</span><b id="financeFull">R$ 0,00</b></div>
-    <div class="admin-money"><span class="block text-nude-700">Complementos</span><b id="financeComplements">R$ 0,00</b></div>
+    <div class="admin-money"><span class="block text-nude-700">Complementos / realizados</span><b id="financeComplements">R$ 0,00</b></div>
     <div class="admin-money"><span class="block text-nude-700">Atendimentos realizados</span><b id="financeCompleted">0</b></div>
   </div>
   <div><h4 class="font-serif text-base text-nude-900 mb-2">Recebimentos por semana</h4><div id="financeWeeks" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"><p class="text-xs text-nude-600">Nenhum recebimento neste mês.</p></div></div>
@@ -752,7 +752,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <h3 class="font-serif text-xl text-nude-900">Solicitações e Compromissos</h3>
 <div class="flex items-center gap-2">
 <input class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" id="adminFilterDate" onchange="renderAdmin()" type="date" aria-label="Filtrar por data"/>
-<select id="adminStatusFilter" onchange="renderAdmin()" class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" aria-label="Filtrar por status"><option value="all">Todos os status</option><option value="pending">Pendentes</option><option value="confirmed">Confirmados</option><option value="completed">Concluídos</option><option value="rejected">Recusados/cancelados</option></select>
+<select id="adminStatusFilter" value="active" onchange="renderAdmin()" class="bg-nude-50 border border-nude-200 rounded-xl px-3 py-1.5 text-xs text-nude-900" aria-label="Filtrar por status"><option value="active">Ativos (sem cancelados)</option><option value="active">Ativos (sem cancelados)</option><option value="all">Todos os status</option><option value="pending">Pendentes</option><option value="confirmed">Confirmados</option><option value="completed">Concluídos</option><option value="rejected">Recusados/cancelados</option></select>
 <button class="text-xs bg-nude-100 hover:bg-nude-200 px-3 py-1.5 rounded-xl font-medium" onclick="renderAdmin()">Atualizar</button>
 </div>
 </div>
@@ -1598,10 +1598,11 @@ function renderAdmin() {
   document.getElementById('totalCount').textContent = state.appointments.length;
 
   const filterDate = document.getElementById('adminFilterDate')?.value || '';
-  const filterStatus = document.getElementById('adminStatusFilter')?.value || 'all';
+  const filterStatus = document.getElementById('adminStatusFilter')?.value || 'active';
   let list = [...state.appointments];
   if (filterDate) list = list.filter(a => a.date === filterDate);
-  if (filterStatus !== 'all') list = list.filter(a => a.status === filterStatus);
+  if (filterStatus === 'active') list = list.filter(a => !['rejected','cancelled'].includes(a.status));
+  else if (filterStatus !== 'all') list = list.filter(a => a.status === filterStatus);
 
   list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
@@ -1613,7 +1614,7 @@ function renderAdmin() {
       const isConfirmed = a.status === 'confirmed';
       const isPending = a.status === 'pending';
       const isCompleted = a.status === 'completed';
-      const isRejected = a.status === 'rejected';
+      const isRejected = a.status === 'rejected' || a.status === 'cancelled';
 
       return `
         <div class="p-4 rounded-2xl border ${isCompleted ? 'border-emerald-300 bg-emerald-50/50' : (isConfirmed ? 'border-rose-300 bg-rose-50/50' : (isPending ? 'border-amber-300 bg-amber-50/30' : 'border-nude-200 bg-white'))} transition-all space-y-3">
@@ -1649,7 +1650,7 @@ function renderAdmin() {
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-nude-100 text-xs">
             <div class="flex items-center gap-1.5">
-              ${!isConfirmed && !isCompleted && !isRejected ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Confirmar e registrar pagamento</button>` : ''}
+              ${!isConfirmed && !isCompleted && !isRejected ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Confirmar agendamento</button>` : ''}
               ${a.status !== 'rejected' && a.status !== 'completed' ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Cancelar/recusar</button>` : ''}
               ${a.status !== 'completed' && a.status !== 'rejected' ? `<button onclick="completeAppointment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold">Marcar como realizado</button>` : ''}
             </div>
@@ -1729,22 +1730,25 @@ async function completeAppointment(id) {
  const appt=state.appointments.find(a=>a.id===id);
  if(!appt){showToast('Não encontrei esse agendamento. Atualize o painel e tente novamente.');return;}
  if(appt.status==='completed'){showToast('Esse atendimento já está marcado como realizado.');return;}
- if(!confirm(`Marcar o atendimento de ${appt.name} como realizado?`))return;
- const svc=state.services.find(s=>s.id===appt.serviceId) || {};
- const days=Number(svc.prazo_manutencao_dias)||0;
+ if(appt.status==='rejected'||appt.status==='cancelled'){showToast('Um agendamento cancelado não pode ser marcado como realizado.');return;}
+ if(!confirm(`Marcar o atendimento de ${appt.name} como realizado? O valor total será contabilizado no Financeiro.`))return;
+ const serviceIds=Array.isArray(appt.serviceIds)&&appt.serviceIds.length?appt.serviceIds:[appt.serviceId];
+ const services=serviceIds.map(id=>state.services.find(s=>s.id===id)).filter(Boolean);
+ const days=services.length?Math.max(...services.map(s=>Number(s.prazo_manutencao_dias)||0)):Number(appt.prazo_manutencao_dias)||0;
  const completedAt=new Date().toISOString();
  const completedDate=localTodayISO();
  appt.status='completed';
  appt.completedAt=completedAt;
  appt.concluido_em=completedAt;
+ appt.realizedDate=completedDate;
  appt.prazo_manutencao_dias=days;
  appt.data_retorno_prevista=days?addDaysISO(completedDate,days):null;
  state.clientHistory=Array.isArray(state.clientHistory)?state.clientHistory:[];
  state.clientHistory=state.clientHistory.filter(h=>h.appointmentId!==appt.id);
- state.clientHistory.push({id:'hist_'+appt.id,appointmentId:appt.id,token:appt.token,name:appt.name,phone:appt.phone,service:appt.service,serviceId:appt.serviceId,completedAt,realizedDate:completedDate,maintenanceDays:days,returnDueAt:appt.data_retorno_prevista,reminderSentAt:null});
+ state.clientHistory.push({id:'hist_'+appt.id,appointmentId:appt.id,token:appt.token,name:appt.name,phone:appt.phone,service:appt.service,serviceId:appt.serviceId,serviceIds:appt.serviceIds||[],completedAt,realizedDate:completedDate,maintenanceDays:days,returnDueAt:appt.data_retorno_prevista,reminderSentAt:null});
  saveState();
  renderAdmin();
- showToast(days?`Atendimento concluído. Retorno previsto para ${appt.data_retorno_prevista.split('-').reverse().join('/')}.`:'Atendimento concluído. Serviço sem prazo de manutenção configurado.');
+ showToast(days?`Atendimento concluído e contabilizado no Financeiro. Retorno previsto para ${appt.data_retorno_prevista.split('-').reverse().join('/')}.`:'Atendimento concluído e contabilizado no Financeiro.');
 }
 function localTodayISO() {
  const d=new Date();
@@ -1799,25 +1803,16 @@ function setAppointmentStatus(id, status) {
   const appt = state.appointments.find(a => a.id === id);
   if (!appt) return;
   if (status === 'confirmed') {
-    if (appt.status === 'confirmed' || appt.status === 'completed') { showToast('Este agendamento já foi confirmado.'); return; }
-    const total=Math.max(0,Number(appt.price)||0);
-    const choice=appt.paymentChoice==='full'?'full':'deposit';
-    const initialAmount=choice==='full'?total:Number(appt.depositAmount ?? Math.round(total*.15*100)/100);
-    if (initialAmount<=0) { showToast('Não foi possível identificar o valor do pagamento.'); return; }
-    appt.payments=Array.isArray(appt.payments)?appt.payments:[];
-    const paidAt=new Date().toISOString();
-    appt.payments.push({id:'pay_'+appt.id+'_initial',amount:initialAmount,date:paidAt,paidAt,type:choice,source:'booking_confirmation'});
-    appt.depositAmount=initialAmount;
-    appt.depositStatus='approved';
-    appt.depositApprovedAt=paidAt;
+    if (appt.status === 'confirmed' || appt.status === 'completed') { showToast('Este agendamento já está confirmado ou realizado.'); return; }
+    if (appt.status === 'rejected' || appt.status === 'cancelled') { showToast('Este agendamento foi cancelado e não pode ser confirmado novamente.'); return; }
+    // Confirmar reserva não significa receber pagamento.
     appt.status='confirmed';
-    const paid=appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
-    appt.balanceDue=Math.max(0,Math.round((total-paid)*100)/100);
-    appt.paymentStatus=appt.balanceDue<=0?'paid':'partial';
-    appt.initialPaymentRecorded=true;
-  } else appt.status = status;
+  } else {
+    appt.status = status;
+    if(status==='rejected'||status==='cancelled') appt.cancelledAt=new Date().toISOString();
+  }
   saveState(); renderAdmin(); renderTimes();
-  showToast(status === 'confirmed' ? 'Agendamento confirmado e pagamento inicial registrado no Financeiro.' : 'Status atualizado.');
+  showToast(status === 'confirmed' ? 'Agendamento confirmado. Nenhum valor foi lançado como recebido.' : 'Status atualizado.');
 }
 
 function registerDayPayment(id) {
@@ -1856,12 +1851,22 @@ function paymentDateISO(payment) {
 }
 function getFinancePayments() {
   const rows=[];
-  (state.appointments||[]).forEach(a=>(Array.isArray(a.payments)?a.payments:[]).forEach(p=>{
-    const date=paymentDateISO(p); const amount=Number(p.amount)||0;
-    if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
-  }));
+  (state.appointments||[]).forEach(a=>{
+    if(a.status==='completed'){
+      const date=String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,10);
+      const amount=Math.max(0,Number(a.price)||0);
+      if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:'completed'});
+      return;
+    }
+    if(a.status==='rejected'||a.status==='cancelled') return;
+    (Array.isArray(a.payments)?a.payments:[]).forEach(p=>{
+      const date=paymentDateISO(p); const amount=Number(p.amount)||0;
+      if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
+    });
+  });
   return rows;
 }
+
 function renderFinance() {
   const monthField=document.getElementById('financeMonth'); if(!monthField)return;
   if(!monthField.value){const d=new Date();monthField.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
@@ -1874,7 +1879,7 @@ function renderFinance() {
   document.getElementById('financeMonthCount').textContent=`${payments.length} pagamento(s) registrado(s)`;
   document.getElementById('financeDeposits').textContent=formatMoneyAmount(sumType('deposit'));
   document.getElementById('financeFull').textContent=formatMoneyAmount(sumType('full'));
-  document.getElementById('financeComplements').textContent=formatMoneyAmount(sumType('complement'));
+  document.getElementById('financeComplements').textContent=formatMoneyAmount(sumType('complement')+sumType('completed'));
   document.getElementById('financeCompleted').textContent=String(completed);
   const weeks=document.getElementById('financeWeeks');
   const [year,mon]=month.split('-').map(Number); const firstOffset=(new Date(year,mon-1,1).getDay()+6)%7;
@@ -1883,7 +1888,7 @@ function renderFinance() {
   const lastDay=new Date(year,mon,0).getDate(); const maxWeek=Math.floor((lastDay-1+firstOffset)/7)+1;
   weeks.innerHTML=Array.from({length:maxWeek},(_,i)=>{const w=i+1;const amount=groups.get(w)||0;const start=Math.max(1,(w-1)*7+1-firstOffset);const end=Math.min(lastDay,w*7-firstOffset);return `<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana ${w} • ${String(start).padStart(2,'0')}–${String(end).padStart(2,'0')}</span><b>${formatMoneyAmount(amount)}</b></div>`;}).join('');
   const details=document.getElementById('financePayments');
-  details.innerHTML=payments.length?payments.map(p=>`<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">${escapeHtml(p.name)}</b><p class="text-[10px] text-nude-700">${escapeHtml(p.service)} • ${p.date.split('-').reverse().join('/')}</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">${formatMoneyAmount(p.amount)}</b><p class="text-[10px] text-nude-600">${p.type==='deposit'?'Sinal':p.type==='full'?'Integral':'Complemento'}</p></div></div>`).join(''):'<p class="text-xs text-nude-600">Nenhum pagamento registrado neste mês.</p>';
+  details.innerHTML=payments.length?payments.map(p=>`<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">${escapeHtml(p.name)}</b><p class="text-[10px] text-nude-700">${escapeHtml(p.service)} • ${p.date.split('-').reverse().join('/')}</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">${formatMoneyAmount(p.amount)}</b><p class="text-[10px] text-nude-600">${p.type==='completed'?'Atendimento realizado':p.type==='deposit'?'Sinal':p.type==='full'?'Integral':'Complemento'}</p></div></div>`).join(''):'<p class="text-xs text-nude-600">Nenhum pagamento registrado neste mês.</p>';
 }
 function openAppointmentWhatsApp(id) {
   const appt=state.appointments.find(a=>a.id===id); if(!appt)return;
@@ -1945,7 +1950,7 @@ function addManualBooking() {
   const token = Math.random().toString(36).substring(2, 10);
   const startM = timeToMinutes(time);
   const endM = startM + service.duration;
-  const conflict = state.appointments.some(b=>b.date===date && b.status!=='rejected' && startM < timeToMinutes(b.time)+(Number(b.duration)||60) && endM > timeToMinutes(b.time)) || (state.manualBlocks||[]).some(b=>b.date===date && startM < timeToMinutes(b.end) && endM > timeToMinutes(b.start));
+  const conflict = state.appointments.some(b=>b.date===date && b.status!=='rejected' && b.status!=='cancelled' && startM < timeToMinutes(b.time)+(Number(b.duration)||60) && endM > timeToMinutes(b.time)) || (state.manualBlocks||[]).some(b=>b.date===date && startM < timeToMinutes(b.end) && endM > timeToMinutes(b.start));
   if(conflict){showToast('Este período conflita com outro atendimento ou bloqueio.');return;}
 
   const appt = {
