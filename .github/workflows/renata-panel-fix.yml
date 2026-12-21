@@ -104,3 +104,4 @@ jobs:
           git add index.html
           git commit -m "Corrige status e receita por atendimento realizado" || exit 0
           git push origin renata-agenda-financeiro-2026-12
+
