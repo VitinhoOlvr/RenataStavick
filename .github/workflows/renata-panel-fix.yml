@@ -1,0 +1,106 @@
+name: Apply Renata panel fixes
+on:
+  push:
+    paths:
+      - ".github/workflows/renata-panel-fix.yml"
+    branches:
+      - "renata-agenda-financeiro-2026-12"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: renata-agenda-financeiro-2026-12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Patch existing HTML without replacing project
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          function replaceBetween(start, end, replacement, label) {
+            const a = html.indexOf(start);
+            const b = html.indexOf(end, a);
+            if (a < 0 || b < 0) throw new Error('Anchor not found: ' + label);
+            html = html.slice(0, a) + replacement + html.slice(b);
+          }
+          replaceBetween(
+            'function setAppointmentStatus(id, status) {',
+            '\n\nfunction registerDayPayment',
+            [
+              'function setAppointmentStatus(id, status) {',
+              '  const appt = state.appointments.find(a => a.id === id);',
+              '  if (!appt) return;',
+              "  if (status === 'confirmed') {",
+              "    if (appt.status === 'confirmed' || appt.status === 'completed') { showToast('Este agendamento já foi confirmado.'); return; }",
+              "    appt.status = 'confirmed';",
+              "    appt.depositStatus = 'pending';",
+              "    appt.paymentStatus = (Array.isArray(appt.payments) && appt.payments.length) ? 'partial' : 'pending';",
+              "    appt.balanceDue = Math.max(0, Math.round(((Number(appt.price) || 0) - (appt.payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0)) * 100) / 100);",
+              '  } else appt.status = status;',
+              '  saveState(); renderAdmin(); renderTimes();',
+              "  showToast(status === 'confirmed' ? 'Agendamento confirmado. Horário reservado; nenhum valor foi lançado automaticamente.' : 'Status atualizado.');",
+              '}'
+            ].join('\n'),
+            'confirmation-status'
+          );
+          replaceBetween(
+            'function getFinancePayments() {',
+            '\nfunction renderFinance()',
+            [
+              'function getFinancePayments() {',
+              '  const rows = [];',
+              '  (state.appointments || []).forEach(a => {',
+              '    const payments = Array.isArray(a.payments) ? a.payments : [];',
+              "    const revenue = payments.find(p => p.type === 'service_revenue' && p.id === 'service_revenue_' + a.id);",
+              '    if (revenue) {',
+              "      const date = paymentDateISO(revenue) || String(a.completedAt || a.concluido_em || '').slice(0, 10);",
+              '      const amount = Math.max(0, Number(revenue.amount) || 0);',
+              "      if (date && amount > 0) rows.push({ appointmentId: a.id, name: a.name || 'Cliente sem nome', service: a.service || 'Procedimento', date, amount, type: 'service_revenue' });",
+              '      return;',
+              '    }',
+              '    payments.forEach(p => {',
+              '      const date = paymentDateISO(p); const amount = Number(p.amount) || 0;',
+              "      if (date && amount > 0) rows.push({ appointmentId: a.id, name: a.name || 'Cliente sem nome', service: a.service || 'Procedimento', date, amount, type: p.type === 'deposit' ? 'deposit' : p.type === 'full' ? 'full' : 'complement' });",
+              '    });',
+              '  });',
+              '  return rows;',
+              '}'
+            ].join('\n'),
+            'finance-source'
+          );
+          const completeMarker = " const completedAt=new Date().toISOString();\n const completedDate=localTodayISO();\n appt.status='completed';";
+          if (!html.includes(completeMarker)) throw new Error('Anchor not found: complete-revenue');
+          const completePatch = [
+            ' const completedAt=new Date().toISOString();',
+            ' const completedDate=localTodayISO();',
+            " appt.status='completed';",
+            ' appt.payments=Array.isArray(appt.payments)?appt.payments:[];',
+            " const revenueId='service_revenue_'+appt.id;",
+            " const revenueEntry={id:revenueId,amount:Math.max(0,Number(appt.price)||0),date:completedAt,paidAt:completedAt,type:'service_revenue',source:'appointment_completed'};",
+            ' const revenueIndex=appt.payments.findIndex(p=>p.id===revenueId);',
+            ' if(revenueIndex>=0)appt.payments[revenueIndex]=revenueEntry;else appt.payments.push(revenueEntry);',
+            ' appt.revenueRecordedAt=completedAt;'
+          ].join('\n');
+          html = html.replace(completeMarker, completePatch);
+          html = html.replace(
+            'Veja somente os valores efetivamente recebidos. Ao confirmar um agendamento, o sistema registra como recebido o valor escolhido; confirme somente depois de conferir o pagamento.',
+            'Somente atendimentos marcados como realizados entram como receita. Confirmar uma reserva não significa que o serviço foi concluído.'
+          );
+          fs.writeFileSync(file, html);
+          NODE
+      - name: Validate JavaScript
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const m=[...h.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];if(!m.length)throw Error('No inline script');for(const x of m)new Function(x[1]);console.log('Inline scripts valid:',m.length)"
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Corrige status e receita por atendimento realizado" || exit 0
+          git push origin renata-agenda-financeiro-2026-12
