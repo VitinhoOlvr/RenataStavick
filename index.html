@@ -725,7 +725,7 @@ Selecione uma categoria e depois o procedimento desejado.
 </div>
 <div id="adminFinanceCard" class="bg-white p-5 sm:p-6 rounded-3xl border border-nude-200 shadow-sm space-y-4">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div><span class="text-xs font-bold uppercase tracking-widest text-rose-500">Controle de recebimentos</span><h3 class="font-serif text-xl text-nude-900">Financeiro</h3><p class="text-xs text-nude-700">Veja somente os valores efetivamente recebidos. Ao confirmar um agendamento, o sistema registra como recebido o valor escolhido; confirme somente depois de conferir o pagamento.</p></div>
+    <div><span class="text-xs font-bold uppercase tracking-widest text-rose-500">Controle de recebimentos</span><h3 class="font-serif text-xl text-nude-900">Financeiro</h3><p class="text-xs text-nude-700">Somente atendimentos marcados como realizados entram como receita. Confirmar uma reserva não significa que o serviço foi concluído.</p></div>
     <label class="text-xs font-bold text-nude-800">Mês <input id="financeMonth" type="month" onchange="renderFinance()" class="ml-1 rounded-xl border border-nude-200 bg-nude-50 px-3 py-2"></label>
   </div>
   <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4"><p class="text-[10px] font-bold uppercase tracking-widest text-rose-700">Total recebido no mês</p><p id="financeMonthTotal" class="font-serif text-3xl font-bold text-nude-900">R$ 0,00</p><p id="financeMonthCount" class="text-xs text-nude-700 mt-1">0 recebimentos</p></div>
@@ -1735,6 +1735,12 @@ async function completeAppointment(id) {
  const completedAt=new Date().toISOString();
  const completedDate=localTodayISO();
  appt.status='completed';
+ appt.payments=Array.isArray(appt.payments)?appt.payments:[];
+ const revenueId='service_revenue_'+appt.id;
+ const revenueEntry={id:revenueId,amount:Math.max(0,Number(appt.price)||0),date:completedAt,paidAt:completedAt,type:'service_revenue',source:'appointment_completed'};
+ const revenueIndex=appt.payments.findIndex(p=>p.id===revenueId);
+ if(revenueIndex>=0)appt.payments[revenueIndex]=revenueEntry;else appt.payments.push(revenueEntry);
+ appt.revenueRecordedAt=completedAt;
  appt.completedAt=completedAt;
  appt.concluido_em=completedAt;
  appt.prazo_manutencao_dias=days;
@@ -1800,24 +1806,13 @@ function setAppointmentStatus(id, status) {
   if (!appt) return;
   if (status === 'confirmed') {
     if (appt.status === 'confirmed' || appt.status === 'completed') { showToast('Este agendamento já foi confirmado.'); return; }
-    const total=Math.max(0,Number(appt.price)||0);
-    const choice=appt.paymentChoice==='full'?'full':'deposit';
-    const initialAmount=choice==='full'?total:Number(appt.depositAmount ?? Math.round(total*.15*100)/100);
-    if (initialAmount<=0) { showToast('Não foi possível identificar o valor do pagamento.'); return; }
-    appt.payments=Array.isArray(appt.payments)?appt.payments:[];
-    const paidAt=new Date().toISOString();
-    appt.payments.push({id:'pay_'+appt.id+'_initial',amount:initialAmount,date:paidAt,paidAt,type:choice,source:'booking_confirmation'});
-    appt.depositAmount=initialAmount;
-    appt.depositStatus='approved';
-    appt.depositApprovedAt=paidAt;
-    appt.status='confirmed';
-    const paid=appt.payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
-    appt.balanceDue=Math.max(0,Math.round((total-paid)*100)/100);
-    appt.paymentStatus=appt.balanceDue<=0?'paid':'partial';
-    appt.initialPaymentRecorded=true;
+    appt.status = 'confirmed';
+    appt.depositStatus = 'pending';
+    appt.paymentStatus = (Array.isArray(appt.payments) && appt.payments.length) ? 'partial' : 'pending';
+    appt.balanceDue = Math.max(0, Math.round(((Number(appt.price) || 0) - (appt.payments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0)) * 100) / 100);
   } else appt.status = status;
   saveState(); renderAdmin(); renderTimes();
-  showToast(status === 'confirmed' ? 'Agendamento confirmado e pagamento inicial registrado no Financeiro.' : 'Status atualizado.');
+  showToast(status === 'confirmed' ? 'Agendamento confirmado. Horário reservado; nenhum valor foi lançado automaticamente.' : 'Status atualizado.');
 }
 
 function registerDayPayment(id) {
@@ -1855,11 +1850,21 @@ function paymentDateISO(payment) {
   return Number.isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 function getFinancePayments() {
-  const rows=[];
-  (state.appointments||[]).forEach(a=>(Array.isArray(a.payments)?a.payments:[]).forEach(p=>{
-    const date=paymentDateISO(p); const amount=Number(p.amount)||0;
-    if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
-  }));
+  const rows = [];
+  (state.appointments || []).forEach(a => {
+    const payments = Array.isArray(a.payments) ? a.payments : [];
+    const revenue = payments.find(p => p.type === 'service_revenue' && p.id === 'service_revenue_' + a.id);
+    if (revenue) {
+      const date = paymentDateISO(revenue) || String(a.completedAt || a.concluido_em || '').slice(0, 10);
+      const amount = Math.max(0, Number(revenue.amount) || 0);
+      if (date && amount > 0) rows.push({ appointmentId: a.id, name: a.name || 'Cliente sem nome', service: a.service || 'Procedimento', date, amount, type: 'service_revenue' });
+      return;
+    }
+    payments.forEach(p => {
+      const date = paymentDateISO(p); const amount = Number(p.amount) || 0;
+      if (date && amount > 0) rows.push({ appointmentId: a.id, name: a.name || 'Cliente sem nome', service: a.service || 'Procedimento', date, amount, type: p.type === 'deposit' ? 'deposit' : p.type === 'full' ? 'full' : 'complement' });
+    });
+  });
   return rows;
 }
 function renderFinance() {
