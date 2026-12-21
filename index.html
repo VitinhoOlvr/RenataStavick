@@ -759,7 +759,9 @@ Selecione uma categoria e depois o procedimento desejado.
 <div class="space-y-2 text-xs">
 <input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualName" placeholder="Nome da cliente" type="text"/>
 <input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp (opcional)" type="tel"/>
+<label class="block text-[11px] font-semibold text-nude-800" for="manualService">Procedimento <span id="manualServiceCount" class="font-normal text-nude-600"></span></label>
 <select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualService">
+  <option value="">Carregando procedimentos...</option>
 </select>
 <div class="grid grid-cols-2 gap-2">
 <input class="bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualDate" type="date"/>
@@ -876,13 +878,30 @@ async function renataApi(action, payload = {}) {
   return result;
 }
 
+function mergeRenataServices(remoteServices) {
+  // Mantém o catálogo padrão completo e preserva os serviços personalizados do painel.
+  // Os dados remotos prevalecem quando um serviço padrão foi editado.
+  const merged = new Map(defaultServices.map(service => [String(service.id), { ...service }]));
+  (Array.isArray(remoteServices) ? remoteServices : []).forEach(service => {
+    if (!service || !service.id) return;
+    merged.set(String(service.id), { ...(merged.get(String(service.id)) || {}), ...service });
+  });
+  return [...merged.values()].map(service => ({
+    ...service,
+    price: Number(service.price) > 0 ? Number(service.price) : 100,
+    duration: Number(service.duration) > 0 ? Number(service.duration) : 60,
+    prazo_manutencao_dias: Number(service.prazo_manutencao_dias) || 0
+  }));
+}
+
 async function refreshRemoteState(asAdmin = false) {
   const result = await renataApi(asAdmin ? 'get-admin' : 'get-public');
   if (!result.state) return false;
   if (asAdmin) {
-    state = { ...result.state, services: Array.isArray(result.state.services) ? result.state.services : defaultServices, appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [] };
+    state = { ...result.state, services: mergeRenataServices(result.state.services), appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [] };
   } else {
-    if (Array.isArray(result.state.services) && result.state.services.length) state.services = result.state.services;
+    if (Array.isArray(result.state.services) && result.state.services.length) state.services = mergeRenataServices(result.state.services);
+    else state.services = mergeRenataServices(state.services);
     state.appointments = Array.isArray(result.state.appointments) ? result.state.appointments : [];
     state.manualBlocks = Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [];
   }
@@ -1469,7 +1488,7 @@ async function loginAdmin() {
     localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = { ...remote.state, services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices, appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
+      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
     } else {
       await renataApi('save-admin', { state });
     }
@@ -1608,20 +1627,20 @@ function renderAdmin() {
     }).join('');
   }
 
-  const manualSel = document.getElementById('manualService');
-  manualSel.innerHTML = state.services.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${s.duration} min)</option>`).join('');
+  renderManualServiceOptions();
 
   const adminServicesList = document.getElementById('adminServicesList');
   adminServicesList.innerHTML = state.services.map(s => `
     <div class="flex justify-between items-center p-2 rounded-xl bg-nude-50 border border-nude-200 text-xs">
       <div>
         <span class="font-bold text-nude-900 block">${escapeHtml(s.name)}</span>
-        <span class="text-nude-800">${s.duration} min | ${formatMoney(s.price)}</span>
-        <p class="text-[10px] text-nude-700 mt-1">${escapeHtml(s.description || 'Sem descrição cadastrada.')}</p>
+        <span class="text-nude-800">${s.duration} min</span>
         <div class="flex flex-wrap items-center gap-2 mt-2">
+          <label class="text-[10px] text-nude-700 font-semibold">Preço (R$): <input type="number" min="0" step="0.01" value="${Number(s.price)||0}" aria-label="Preço de ${escapeHtml(s.name)}" class="w-24 border border-nude-200 bg-white rounded-lg px-2 py-1 text-xs" onchange="updateServicePrice('${s.id}',this.value)"></label>
           <label class="text-[10px] text-nude-700">Manutenção (dias): <input type="number" min="0" max="365" value="${Number(s.prazo_manutencao_dias)||0}" aria-label="Prazo de manutenção em dias para ${escapeHtml(s.name)}" class="w-16 border border-nude-200 rounded px-1 py-0.5" onchange="updateServiceMaintenanceDays('${s.id}',this.value)"></label>
-          <button type="button" onclick="updateServiceDescription('${s.id}')" class="text-[10px] font-bold text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg px-2 py-1">Editar descrição</button>
         </div>
+        <p class="text-[10px] text-nude-700 mt-1">${escapeHtml(s.description || 'Sem descrição cadastrada.')}</p>
+        <button type="button" onclick="updateServiceDescription('${s.id}')" class="text-[10px] font-bold text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg px-2 py-1 mt-1">Editar descrição</button>
       </div>
       <button onclick="removeService('${s.id}')" aria-label="Remover ${escapeHtml(s.name)}" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>
     </div>`).join('');
@@ -1633,6 +1652,39 @@ function renderAdmin() {
 
   const blocksEl = document.getElementById('manualBlocksList');
   if (blocksEl) blocksEl.innerHTML = (state.manualBlocks||[]).map(b=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-nude-50 p-2 text-[10px]"><span>${b.date.split('-').reverse().join('/')} • ${b.start}–${b.end} ${escapeHtml(b.reason||'')}</span><button onclick="removeManualBlock('${b.id}')" class="text-rose-600 font-bold">Remover</button></div>`).join('') || '<p class="text-[10px] text-nude-600">Nenhum bloqueio manual.</p>';
+}
+
+function renderManualServiceOptions() {
+  const select = document.getElementById('manualService');
+  if (!select) return;
+  const previous = select.value;
+  const services = [...(Array.isArray(state.services) ? state.services : [])]
+    .filter(service => service && service.id && service.name)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
+  select.innerHTML = '<option value="">Selecione o procedimento</option>' + services
+    .map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)} — ${Number(service.duration)||60} min</option>`)
+    .join('');
+  select.value = services.some(service => String(service.id) === previous) ? previous : '';
+  const count = document.getElementById('manualServiceCount');
+  if (count) count.textContent = `(${services.length} disponíveis)`;
+}
+
+function updateServicePrice(id, value) {
+  const service = state.services.find(item => String(item.id) === String(id));
+  const price = Number(String(value).replace(',', '.'));
+  if (!service) { showToast('Procedimento não encontrado.'); return; }
+  if (!Number.isFinite(price) || price < 0) {
+    showToast('Informe um preço válido (zero ou maior).');
+    renderAdmin();
+    return;
+  }
+  service.price = Math.round(price * 100) / 100;
+  saveState();
+  renderHomeServices();
+  renderBookingServicesSelect();
+  renderManualServiceOptions();
+  renderAdmin();
+  showToast(`Preço de ${service.name} atualizado para ${formatMoneyAmount(service.price)}.`);
 }
 
 function addDaysISO(isoDate, days) { const d=new Date(isoDate+'T12:00:00'); d.setDate(d.getDate()+Number(days)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
@@ -1998,7 +2050,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   try {
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = { ...remote.state, services: Array.isArray(remote.state.services) ? remote.state.services : defaultServices, appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
+      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
     isAdminLoggedIn = true;
