@@ -517,7 +517,7 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 <span class="text-xs font-bold uppercase tracking-widest text-rose-500">Reserva Online Fácil</span>
 <h2 class="font-serif text-3xl text-nude-900">Agende Seu Momento</h2>
 <p class="text-xs sm:text-sm text-nude-800 max-w-lg mx-auto">
-        Escolha o procedimento, a data e um horário livre. A agenda considera a duração do atendimento e um intervalo de 30 minutos entre clientes.
+        Escolha o procedimento, a data e um horário livre. A agenda considera a duração total dos procedimentos escolhidos.
       </p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -528,22 +528,29 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="bookingCategoryGrid"></div>
 <div class="mt-4">
 <label class="block text-xs font-bold uppercase text-nude-800 mb-1" for="bookingServiceSelect">2. Escolha o procedimento</label>
-<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium text-nude-900" id="bookingServiceSelect" onchange="renderTimes()">
+<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium text-nude-900" id="bookingServiceSelect" onchange="renderAdditionalServiceSelect();renderTimes();updateBookingPaymentSummary()">
 <option value="">Selecione primeiro uma categoria</option>
 </select>
+</div>
+<div class="mt-3">
+<label class="block text-xs font-bold uppercase text-nude-800 mb-1" for="bookingAdditionalServiceSelect">3. Adicionar outro procedimento (opcional)</label>
+<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm" id="bookingAdditionalServiceSelect" onchange="renderTimes();updateBookingPaymentSummary()">
+<option value="">Nenhum adicional</option>
+</select>
+<p class="text-[11px] text-nude-600 mt-1">Você pode combinar, por exemplo, cílios + pés no mesmo horário. O valor e a duração serão somados.</p>
 </div>
 <div class="mt-2 p-2.5 bg-rose-50 rounded-xl border border-rose-100 text-xs text-nude-800 flex justify-between items-center" id="serviceDetailBadge">
 Selecione uma categoria e depois o procedimento desejado.
 </div>
 </div>
 <div>
-<label class="block text-xs font-bold uppercase text-nude-800 mb-1">2. Escolha a Data</label>
+<label class="block text-xs font-bold uppercase text-nude-800 mb-1">4. Escolha a Data</label>
 <input id="bookingDateInput" type="hidden" value="" />
 <div id="bookingCalendar" class="bg-white border border-nude-200 rounded-2xl p-3 sm:p-4 shadow-sm" aria-label="Calendário de agendamento"></div>
 <p class="text-[11px] text-nude-700 mt-2">Agendamentos disponíveis a partir de <b>05/01/2027</b>.</p>
 </div>
 <div>
-<label class="block text-xs font-bold uppercase text-nude-800 mb-1">3. Selecione o Horário de Início</label>
+<label class="block text-xs font-bold uppercase text-nude-800 mb-1">5. Selecione o Horário de Início</label>
 <select aria-hidden="true" class="hidden" id="bookingTimeSelect" onchange="updateSelectedTimeInfo()" tabindex="-1">
 <option value="">Selecione primeiro uma data</option>
 </select>
@@ -760,8 +767,12 @@ Selecione uma categoria e depois o procedimento desejado.
 <input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualName" placeholder="Nome da cliente" type="text"/>
 <input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp (opcional)" type="tel"/>
 <label class="block text-[11px] font-semibold text-nude-800" for="manualService">Procedimento <span id="manualServiceCount" class="font-normal text-nude-600"></span></label>
-<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualService">
+<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualService" onchange="renderAdmin()">
   <option value="">Carregando procedimentos...</option>
+</select>
+<label class="block text-[11px] font-semibold text-nude-800" for="manualAdditionalService">Adicionar outro procedimento (opcional)</label>
+<select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualAdditionalService">
+  <option value="">Nenhum adicional</option>
 </select>
 <div class="grid grid-cols-2 gap-2">
 <input class="bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualDate" type="date"/>
@@ -830,15 +841,15 @@ const PREVIOUS_STORAGE_KEY = 'renata_stavick_espaco_beleza_v3';
 
 const defaultServices = [
   {id:'vb-app',name:'Volume Brasileiro — Aplicação',description:'Proporciona cílios mais cheios e densos, mantendo um aspecto natural e confortável.',price:110,duration:120},
-  {id:'vb-man',name:'Volume Brasileiro — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:90,duration:90},
+  {id:'vb-man',name:'Volume Brasileiro — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:90,duration:100},
   {id:'vbp-app',name:'Volume Brasileiro Power — Aplicação',description:'Ideal para destacar o olhar com leveza e discrição.',price:130,duration:120},
-  {id:'vbp-man',name:'Volume Brasileiro Power — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:100,duration:90},
+  {id:'vbp-man',name:'Volume Brasileiro Power — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:100,duration:100},
   {id:'ve-app',name:'Volume Egípcio — Aplicação',description:'Proporciona um olhar marcante e envolvente, sem exageros.',price:135,duration:120},
-  {id:'ve-man',name:'Volume Egípcio — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:95,duration:90},
+  {id:'ve-man',name:'Volume Egípcio — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:95,duration:100},
   {id:'fox-app',name:'Efeito Fox — Aplicação',description:'Cria um olhar sensual e alongado com elegância.',price:150,duration:120},
-  {id:'fox-man',name:'Efeito Fox — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:120,duration:90},
+  {id:'fox-man',name:'Efeito Fox — Manutenção',description:'Manutenção indicada entre 15 e 20 dias após a aplicação.',price:120,duration:100},
   {id:'vep-app',name:'Volume Egípcio Power — Aplicação',description:'Técnica com dois fios por fio natural.',price:145,duration:120},
-  {id:'vep-man',name:'Volume Egípcio Power — Manutenção',description:'Técnica com dois fios por fio natural, ideal para manutenção mensal.',price:110,duration:90},
+  {id:'vep-man',name:'Volume Egípcio Power — Manutenção',description:'Técnica com dois fios por fio natural, ideal para manutenção mensal.',price:110,duration:100},
   {id:'mega-app',name:'Mega Volume — Aplicação',description:'Para um olhar intenso, impactante e com máximo volume.',price:170,duration:150},
   {id:'mega-man',name:'Mega Volume — Manutenção',description:'Manutenção do Mega Volume.',price:135,duration:100},
   {id:'lash',name:'Lash Lifting',description:'Alinha os fios, preenche falhas e define naturalmente os cílios.',price:90,duration:60},
@@ -846,7 +857,7 @@ const defaultServices = [
   {id:'gel-mao',name:'Esmaltação em Gel — Mãos',description:'Brilho intenso e maior durabilidade, sem descascar facilmente.',price:50,duration:60},
   {id:'gel-pe',name:'Esmaltação em Gel — Pés',description:'Brilho intenso e maior durabilidade, sem descascar facilmente.',price:60,duration:60},
   {id:'fibra-app',name:'Fibra de Vidro — Alongamento',description:'Unhas longas e resistentes, com acabamento natural.',price:160,duration:150},
-  {id:'fibra-man',name:'Fibra de Vidro — Manutenção',description:'Manutenção do alongamento em fibra de vidro.',price:110,duration:120},
+  {id:'fibra-man',name:'Fibra de Vidro — Manutenção',description:'Manutenção do alongamento em fibra de vidro.',price:110,duration:100},
   {id:'design',name:'Design Personalizado de Sobrancelhas',description:'Design exclusivo, respeitando o formato do rosto e valorizando os traços.',price:35,duration:45},
   {id:'henna',name:'Design de Sobrancelhas com Henna',description:'Indicado para preencher falhas e sobrancelhas com poucos fios. Durabilidade média de 5 a 15 dias.',price:50,duration:50},
   {id:'brow',name:'Brow Lamination',description:'Alinha e alonga os fios das sobrancelhas com efeito natural, sem extensão.',price:90,duration:60},
@@ -1130,6 +1141,7 @@ function selectServiceAndBook(serviceId) {
   if (category) { activeBookingCategory = category.id; renderBookingServicesSelect(); }
   const sel = document.getElementById('bookingServiceSelect');
   sel.value = serviceId;
+  renderAdditionalServiceSelect();
   renderTimes();
 }
 
@@ -1141,6 +1153,23 @@ const bookingCategories = [
   {id:'facial', name:'Tratamentos faciais', icon:'🧖‍♀️', match:s=>/^(limpeza-|hidragloss)/i.test(s.id)},
   {id:'remocao', name:'Remoção', icon:'🔄', match:s=>s.id==='remocao'}
 ];
+function getChosenServices(primaryId, additionalId) {
+  const ids=[primaryId,additionalId].filter(Boolean);
+  return [...new Set(ids)].map(id=>state.services.find(s=>String(s.id)===String(id))).filter(Boolean);
+}
+function getCombinedService(primaryId, additionalId) {
+  const items=getChosenServices(primaryId,additionalId);
+  if(!items.length)return null;
+  return {...items[0],id:items[0].id,serviceIds:items.map(s=>s.id),name:items.map(s=>s.name).join(' + '),price:items.reduce((n,s)=>n+(Number(s.price)||0),0),duration:items.reduce((n,s)=>n+(Number(s.duration)||60),0)};
+}
+function renderAdditionalServiceSelect() {
+  const sel=document.getElementById('bookingAdditionalServiceSelect');
+  if(!sel)return;
+  const current=sel.value;
+  const primary=document.getElementById('bookingServiceSelect')?.value||'';
+  sel.innerHTML='<option value="">Nenhum adicional</option>'+state.services.filter(s=>s.id!==primary).map(s=>`<option value="${s.id}">${escapeHtml(s.name)} — ${formatMoney(s.price)} (${s.duration} min)</option>`).join('');
+  if(state.services.some(s=>s.id===current&&s.id!==primary))sel.value=current;
+}
 function renderBookingServicesSelect() {
   const grid = document.getElementById('bookingCategoryGrid');
   const sel = document.getElementById('bookingServiceSelect');
@@ -1158,6 +1187,7 @@ function renderBookingServicesSelect() {
   const category = bookingCategories.find(c=>c.id===activeBookingCategory);
   const items = state.services.filter(category.match);
   sel.innerHTML = '<option value="">Selecione um procedimento</option>' + items.map(s => `<option value="${s.id}">${escapeHtml(s.name)} — ${formatMoney(s.price)}</option>`).join('');
+  renderAdditionalServiceSelect();
 }
 function chooseBookingCategory(categoryId) {
   activeBookingCategory = categoryId;
@@ -1187,7 +1217,7 @@ function renderTimes() {
   }
   const visual = document.getElementById('visualTimePicker');
   const badge = document.getElementById('serviceDetailBadge');
-  const selectedService = state.services.find(s => s.id === serviceId);
+  const selectedService = getCombinedService(serviceId, document.getElementById('bookingAdditionalServiceSelect')?.value || '');
   if (!selectedService) return;
 
   badge.innerHTML = `<div class="w-full space-y-1"><div class="flex flex-wrap justify-between gap-2"><b>${escapeHtml(selectedService.name)}</b><b class="text-rose-700">${formatMoney(selectedService.price)}</b></div><p class="leading-relaxed">${escapeHtml(selectedService.description || '')}</p><p class="text-[11px] opacity-80">Duração estimada: ${selectedService.duration} min</p></div>`;
@@ -1266,7 +1296,7 @@ function getSelectedPaymentChoice() {
   return document.querySelector('input[name="paymentChoice"]:checked')?.value === 'full' ? 'full' : 'deposit';
 }
 function updateBookingPaymentSummary() {
-  const service = state.services.find(s=>s.id===document.getElementById('bookingServiceSelect').value);
+  const service = getCombinedService(document.getElementById('bookingServiceSelect').value,document.getElementById('bookingAdditionalServiceSelect')?.value||'');
   if (!service) return;
   const total = Number(service.price) || 100;
   const choice = getSelectedPaymentChoice();
@@ -1284,10 +1314,10 @@ function updateSelectedTimeInfo() {
   const serviceId = document.getElementById('bookingServiceSelect').value;
   const timeVal = document.getElementById('bookingTimeSelect').value;
   const info = document.getElementById('timeSlotCalculation');
-  const selectedService = state.services.find(s => s.id === serviceId);
+  const selectedService = getCombinedService(serviceId, document.getElementById('bookingAdditionalServiceSelect')?.value || '');
   if (timeVal && selectedService) {
     const end = timeToMinutes(timeVal) + Number(selectedService.duration);
-    info.textContent = `🦋 ${timeVal} às ${minutesToTime(end)} • ${selectedService.duration} min de procedimento + 30 min de intervalo`;
+    info.textContent = `🦋 ${timeVal} às ${minutesToTime(end)} • ${selectedService.duration} min de atendimento`;
     document.querySelectorAll('.time-option').forEach(b=>b.classList.toggle('is-selected', b.dataset.time===timeVal));
   } else {
     info.textContent = '';
@@ -1340,7 +1370,8 @@ async function submitBooking() {
       ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,6)}-${phoneDigits.slice(6)}`
       : phoneInput.value.trim();
   const note = document.getElementById('clientNoteInput').value.trim();
-  const service = state.services.find(s => s.id === serviceId);
+  const additionalServiceId = document.getElementById('bookingAdditionalServiceSelect')?.value || '';
+  const service = getCombinedService(serviceId, additionalServiceId);
 
   if (!service || !date || !time || !name || ![10,11].includes(phoneDigits.length)) {
     showToast('Preencha os campos e informe um telefone com DDD válido (10 ou 11 dígitos, com ou sem +55).');
@@ -1365,7 +1396,7 @@ async function submitBooking() {
   try {
     const paymentChoice = getSelectedPaymentChoice();
     const result = await renataApi('book', {
-      serviceId: service.id, date, time, name, phone, note, paymentChoice,
+      serviceId: service.id, serviceIds: service.serviceIds, date, time, name, phone, note, paymentChoice,
       services: state.services
     });
     const newAppointment = result.appointment;
@@ -1553,6 +1584,11 @@ function adminQuickComplete() {
 }
 
 function renderAdmin() {
+  const manualPrimary=document.getElementById('manualService');
+  const manualExtra=document.getElementById('manualAdditionalService');
+  if(manualPrimary){const current=manualPrimary.value;manualPrimary.innerHTML='<option value="">Selecione um procedimento</option>'+state.services.map(s=>`<option value="${s.id}">${escapeHtml(s.name)} — ${formatMoney(s.price)} (${s.duration} min)</option>`).join('');if(state.services.some(s=>s.id===current))manualPrimary.value=current;}
+  if(manualExtra){const current=manualExtra.value;const primary=manualPrimary?.value||'';manualExtra.innerHTML='<option value="">Nenhum adicional</option>'+state.services.filter(s=>s.id!==primary).map(s=>`<option value="${s.id}">${escapeHtml(s.name)} — ${formatMoney(s.price)} (${s.duration} min)</option>`).join('');if(state.services.some(s=>s.id===current&&s.id!==primary))manualExtra.value=current;}
+
   if (!isAdminLoggedIn) return;
 
   const pending = state.appointments.filter(a => a.status === 'pending').length;
@@ -1895,10 +1931,11 @@ function addManualBooking() {
   const name = document.getElementById('manualName').value.trim();
   const phone = document.getElementById('manualPhone').value.trim();
   const serviceId = document.getElementById('manualService').value;
+  const additionalServiceId = document.getElementById('manualAdditionalService')?.value || '';
   const date = document.getElementById('manualDate').value;
   const time = document.getElementById('manualTime').value;
 
-  const service = state.services.find(s => s.id === serviceId);
+  const service = getCombinedService(serviceId, additionalServiceId);
 
   if (!name || !service || !date || !time) {
     showToast('Preencha o nome, procedimento, data e horário para cadastrar.');
@@ -1915,6 +1952,7 @@ function addManualBooking() {
     id: token.slice(0, 8),
     token: token,
     serviceId: service.id,
+    serviceIds: service.serviceIds,
     service: service.name,
     price: service.price,
     duration: service.duration,
