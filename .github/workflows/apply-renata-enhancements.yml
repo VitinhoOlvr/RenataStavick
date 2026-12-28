@@ -30,3 +30,4 @@ jobs:
           git add index.html
           git diff --cached --quiet || git commit -m "Load Renata booking and Pix enhancements"
           git push
+# Trigger the one-time site integration job.
