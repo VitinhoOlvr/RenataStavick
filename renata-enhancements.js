@@ -151,9 +151,20 @@
     updateSelectedTimeInfo();
   };
 
-  // Usa exclusivamente a lista suspensa personalizada do painel.
-  // Não cria datalist nativo, que pode competir com a lista visual.
-  function enhanceManualClientPicker(){ return; }
+  // Usa a lista suspensa visual do painel e impede que o campo perca foco
+  // antes do clique na cliente escolhida.
+  function enhanceManualClientPicker(){
+    const field=document.getElementById('manualName');
+    const box=document.getElementById('manualClientSuggestions');
+    if(!field||!box||box.dataset.pointerFix)return;
+    box.dataset.pointerFix='1';
+    box.addEventListener('mousedown',event=>{
+      if(event.target.closest('button'))event.preventDefault();
+    });
+    box.style.zIndex='9999';
+    box.style.maxHeight='220px';
+    box.style.overflowY='auto';
+  }
   const originalRenderAdmin=window.renderAdmin;
   if(typeof originalRenderAdmin==='function'&&!originalRenderAdmin.__clientPickerEnhanced){
     const wrappedRenderAdmin=function(){const result=originalRenderAdmin.apply(this,arguments);enhanceManualClientPicker();return result;};
