@@ -151,37 +151,9 @@
     updateSelectedTimeInfo();
   };
 
-  function enhanceManualClientPicker(){
-    const nameField=document.getElementById('manualName'),phoneField=document.getElementById('manualPhone'),serviceField=document.getElementById('manualService');
-    if(!nameField||!phoneField)return;
-    let list=document.getElementById('manualClientOptions');
-    if(!list){list=document.createElement('datalist');list.id='manualClientOptions';nameField.insertAdjacentElement('afterend',list);nameField.setAttribute('list','manualClientOptions');}
-    const records=[];
-    (Array.isArray(state.clientDirectory)?state.clientDirectory:[]).forEach(c=>{if(c.name)records.push(c);});
-    (Array.isArray(state.clientHistory)?state.clientHistory:[]).forEach(h=>{if(h.name)records.push(h);});
-    const byName=new Map();
-    records.forEach(r=>{
-      const key=String(r.name||'').trim().toLocaleLowerCase('pt-BR');if(!key)return;
-      const previous=byName.get(key),stamp=String(r.completedAt||r.realizedDate||r.date||'');
-      if(!previous||stamp>previous.stamp||(!previous.phone&&r.phone))byName.set(key,{name:r.name,phone:r.phone||'',stamp,service:r.service||'',serviceId:r.serviceId||''});
-    });
-    (Array.isArray(state.appointments)?state.appointments:[]).forEach(a=>{const key=String(a.name||'').trim().toLocaleLowerCase('pt-BR');if(key&&!byName.has(key))byName.set(key,{name:a.name,phone:a.phone||'',stamp:'',service:'',serviceId:''});});
-    list.innerHTML=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(c=>'<option value="'+String(c.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>').join('');
-    if(!nameField.dataset.clientPickerBound){
-      nameField.dataset.clientPickerBound='1';
-      const fill=()=>{
-        const typed=nameField.value.trim().toLocaleLowerCase('pt-BR'),match=byName.get(typed);if(!match)return;
-        if(match.phone)phoneField.value=match.phone;
-        let procedure=null;
-        if(match.serviceId)procedure=(state.services||[]).find(s=>String(s.id)===String(match.serviceId));
-        if(!procedure&&match.service)procedure=(state.services||[]).find(s=>String(s.name||'').trim().toLocaleLowerCase('pt-BR')===String(match.service).trim().toLocaleLowerCase('pt-BR'));
-        if(procedure&&serviceField){serviceField.value=procedure.id;serviceField.dispatchEvent(new Event('change',{bubbles:true}));}
-        const note=document.getElementById('manualClientAutofillNote');
-        if(note)note.textContent=(match.phone?'WhatsApp preenchido. ':'')+(procedure?'Último procedimento selecionado: '+procedure.name+'. ':'')+'Preencha a data e o horário.';
-      };
-      nameField.addEventListener('change',fill);nameField.addEventListener('blur',fill);
-    }
-  }
+  // Usa exclusivamente a lista suspensa personalizada do painel.
+  // Não cria datalist nativo, que pode competir com a lista visual.
+  function enhanceManualClientPicker(){ return; }
   const originalRenderAdmin=window.renderAdmin;
   if(typeof originalRenderAdmin==='function'&&!originalRenderAdmin.__clientPickerEnhanced){
     const wrappedRenderAdmin=function(){const result=originalRenderAdmin.apply(this,arguments);enhanceManualClientPicker();return result;};
