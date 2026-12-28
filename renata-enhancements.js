@@ -35,7 +35,8 @@
     const original=window.lookupBooking;
     if(typeof original!=='function'||original.__phoneEnhanced)return;
     const enhanced=async function(){
-      const field=document.getElementById('lookupTokenInput'),raw=(field?.value||'').trim(),digits=raw.replace(/\D/g,'');
+      const field=document.getElementById('lookupTokenInput'),raw=(field?.value||'').trim();let digits=raw.replace(/\D/g,'');
+      if((digits.length===12||digits.length===13)&&digits.startsWith('55'))digits=digits.slice(2);
       if(digits.length===10||digits.length===11){
         try{
           const result=await renataApi('lookup-phone',{lookupPhone:digits});
@@ -102,7 +103,8 @@
     wrapped.__calendarEnhanced=true;window.renderManualServiceOptions=wrapped;
   }
   document.addEventListener('DOMContentLoaded',()=>{
-    const lookupLabel=document.querySelector('#lookupView label');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';const lookupIntro=document.querySelector('#lookupView .text-center p');if(lookupIntro)lookupIntro.textContent='Consulte seu agendamento usando o WhatsApp informado na reserva ou o código recebido.';\n    const summary=document.getElementById('bookingPaymentSummary');
+    const lookupLabel=document.querySelector('#lookupView label');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';const lookupIntro=document.querySelector('#lookupView .text-center p');if(lookupIntro)lookupIntro.textContent='Consulte seu agendamento usando o WhatsApp informado na reserva ou o código recebido.';
+    const summary=document.getElementById('bookingPaymentSummary');
     if(summary&&!document.getElementById('renataPixPanel')){
       const panel=document.createElement('div');panel.id='renataPixPanel';panel.className='mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2';
       panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix</button><button type="button" onclick="sendPixWhatsApp()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Pix no WhatsApp</button></div><p class="text-[10px] text-emerald-800">Confira os dados da Renata antes de confirmar a transferência.</p>';
