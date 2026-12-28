@@ -199,7 +199,7 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
 </h1>
 <p class="text-xs text-nude-800 tracking-wide font-medium">Nail Studio &amp; Estética Facial</p>
 </div>
-<nav class="flex items-center gap-1 sm:gap-2 bg-nude-100 p-1.5 rounded-full border border-nude-200 text-xs sm:text-sm font-medium">
+<nav class="flex items-center gap-1 sm:gap-2 bg-nude-100 p-1.5 rounded-full border border-nude-200 text-xs sm:text-sm font-medium max-w-full overflow-x-auto whitespace-nowrap">
 <button class="nav-btn px-3 sm:px-4 py-1.5 rounded-full transition-all text-rose-500 font-semibold bg-white shadow-sm" id="navHome" onclick="showView('home')">Início</button>
 <button class="nav-btn px-3 sm:px-4 py-1.5 rounded-full text-nude-800 hover:text-rose-500 transition-all" id="navBook" onclick="showView('booking')">Agendar</button>
 <button class="nav-btn px-3 sm:px-4 py-1.5 rounded-full text-nude-800 hover:text-rose-500 transition-all" id="navLookup" onclick="showView('lookup')">Meu Agendamento</button>
@@ -695,16 +695,18 @@ Selecione uma categoria e depois o procedimento desejado.
 <b>Agenda sincronizada:</b> agendamentos, serviços e bloqueios são salvos online e atualizados entre os dispositivos. O acesso continua sendo somente pela senha da Renata.
       </div>
 <div id="renataAdminTabs" class="sticky top-2 z-30 rounded-2xl border border-nude-200 bg-white/95 backdrop-blur p-2 shadow-sm">
-  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+  <div class="flex w-max min-w-full gap-2 overflow-x-auto whitespace-nowrap pb-1">
     <button type="button" data-admin-tab="agenda" onclick="switchRenataAdminTab('agenda')" class="renata-tab active rounded-xl px-3 py-3 text-xs font-bold">🗓️ Agenda</button>
     <button type="button" data-admin-tab="encaixes" onclick="switchRenataAdminTab('encaixes')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">＋ Encaixes</button>
     <button type="button" data-admin-tab="agendamentos" onclick="switchRenataAdminTab('agendamentos')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">📋 Agendamentos</button>
     <button type="button" data-admin-tab="financeiro" onclick="switchRenataAdminTab('financeiro')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">💰 Financeiro</button>
     <button type="button" data-admin-tab="historico" onclick="switchRenataAdminTab('historico')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">📚 Histórico</button>
+    <button type="button" data-admin-tab="procedimentos" onclick="switchRenataAdminTab('procedimentos')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">🌸 Procedimentos</button>
+    <button type="button" data-admin-tab="bloqueios" onclick="switchRenataAdminTab('bloqueios')" class="renata-tab rounded-xl px-3 py-3 text-xs font-bold">⏰ Bloquear horário</button>
   </div>
 </div>
 <style>
-#renataAdminTabs .renata-tab{background:#faf7f4;color:#69574f;border:1px solid #eadfd8;min-height:44px}#renataAdminTabs .renata-tab.active{background:#e9a6b5;color:#fff;border-color:#e9a6b5}#renataAdminTabPanels{display:grid;gap:1rem}#renataAdminTabPanels>.renata-tab-panel{display:none;min-width:0}#renataAdminTabPanels>.renata-tab-panel.active{display:grid;gap:1rem}.renata-day-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.75rem}.renata-day-tools button{border:1px solid #eadfd8;border-radius:999px;padding:.55rem .85rem;font-size:.75rem;font-weight:700;background:#faf7f4;color:#69574f}
+#renataAdminTabs .renata-tab{flex:0 0 auto;background:#faf7f4;color:#69574f;border:1px solid #eadfd8;min-height:44px}#renataAdminTabs .renata-tab.active{background:#e9a6b5;color:#fff;border-color:#e9a6b5}#renataAdminTabPanels{display:grid;gap:1rem}#renataAdminTabPanels>.renata-tab-panel{display:none;min-width:0}#renataAdminTabPanels>.renata-tab-panel.active{display:grid;gap:1rem}.renata-day-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.75rem}.renata-day-tools button{border:1px solid #eadfd8;border-radius:999px;padding:.55rem .85rem;font-size:.75rem;font-weight:700;background:#faf7f4;color:#69574f}
 </style>
 <div id="renataAdminTabPanels">
  <section id="renataTabAgenda" class="renata-tab-panel active"></section>
@@ -712,6 +714,8 @@ Selecione uma categoria e depois o procedimento desejado.
  <section id="renataTabAgendamentos" class="renata-tab-panel"></section>
  <section id="renataTabFinanceiro" class="renata-tab-panel"></section>
  <section id="renataTabHistorico" class="renata-tab-panel"></section>
+ <section id="renataTabProcedimentos" class="renata-tab-panel"></section>
+ <section id="renataTabBloqueios" class="renata-tab-panel"></section>
 </div>
 
 <!-- Resumo de Estatísticas -->
@@ -1615,7 +1619,7 @@ function adminQuickComplete() {
 
 let renataAdminTabsReady=false;
 function switchRenataAdminTab(tab,refresh=true){
-  const ids={agenda:'renataTabAgenda',encaixes:'renataTabEncaixes',agendamentos:'renataTabAgendamentos',financeiro:'renataTabFinanceiro',historico:'renataTabHistorico'};
+  const ids={agenda:'renataTabAgenda',encaixes:'renataTabEncaixes',agendamentos:'renataTabAgendamentos',financeiro:'renataTabFinanceiro',historico:'renataTabHistorico',procedimentos:'renataTabProcedimentos',bloqueios:'renataTabBloqueios'};
   Object.entries(ids).forEach(([key,id])=>{const panel=document.getElementById(id);if(panel)panel.classList.toggle('active',key===tab);});
   const apptCard=document.getElementById('adminAppointmentsList')?.closest('.bg-white');
   if(apptCard){const destination=document.getElementById(tab==='agendamentos'?'renataTabAgendamentos':'renataTabAgenda');destination?.appendChild(apptCard);}
@@ -1625,8 +1629,8 @@ function switchRenataAdminTab(tab,refresh=true){
 }
 function initRenataAdminTabs(){
   if(renataAdminTabsReady)return;
-  const panels={agenda:document.getElementById('renataTabAgenda'),encaixes:document.getElementById('renataTabEncaixes'),agendamentos:document.getElementById('renataTabAgendamentos'),financeiro:document.getElementById('renataTabFinanceiro'),historico:document.getElementById('renataTabHistorico')};
-  if(!panels.agenda||!panels.encaixes||!panels.agendamentos||!panels.financeiro||!panels.historico)return;
+  const panels={agenda:document.getElementById('renataTabAgenda'),encaixes:document.getElementById('renataTabEncaixes'),agendamentos:document.getElementById('renataTabAgendamentos'),financeiro:document.getElementById('renataTabFinanceiro'),historico:document.getElementById('renataTabHistorico'),procedimentos:document.getElementById('renataTabProcedimentos'),bloqueios:document.getElementById('renataTabBloqueios')};
+  if(!panels.agenda||!panels.encaixes||!panels.agendamentos||!panels.financeiro||!panels.historico||!panels.procedimentos||!panels.bloqueios)return;
   const move=(el,panel)=>{if(el&&panel)panel.appendChild(el);};
   const stats=document.getElementById('pendingCount')?.closest('.grid');
   const apptCard=document.getElementById('adminAppointmentsList')?.closest('.bg-white');
@@ -1638,13 +1642,14 @@ function initRenataAdminTabs(){
   const blocks=document.getElementById('adminBlockCard');
   const services=document.getElementById('adminServicesCard');
   move(stats,panels.agenda); move(apptCard,panels.agendamentos); move(manualCard,panels.encaixes); move(finance,panels.financeiro);
-  [history,maintenance,feedback,blocks,services].forEach(el=>move(el,panels.historico));
+  [history,maintenance,feedback].forEach(el=>move(el,panels.historico));
+  move(services,panels.procedimentos); move(blocks,panels.bloqueios);
   const date=document.getElementById('adminFilterDate');
   if(date&&!date.value){const now=new Date();date.value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
   renataAdminTabsReady=true;
   let saved='agenda';try{saved=localStorage.getItem('renataAdminTab')||'agenda';}catch(e){}
   if(saved==='agendamentos'){const date=document.getElementById('adminFilterDate'),status=document.getElementById('adminStatusFilter');if(date)date.value='';if(status)status.value='all';}
-  switchRenataAdminTab(saved in {agenda:1,encaixes:1,agendamentos:1,financeiro:1,historico:1}?saved:'agenda',false);
+  switchRenataAdminTab(saved in {agenda:1,encaixes:1,agendamentos:1,financeiro:1,historico:1,procedimentos:1,bloqueios:1}?saved:'agenda',false);
 }
 function setAdminToday(){const el=document.getElementById('adminFilterDate');if(!el)return;const d=new Date();el.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderAdmin();}
 function setAdminDay(delta){const el=document.getElementById('adminFilterDate');if(!el)return;const d=el.value?new Date(el.value+'T12:00:00'):new Date();d.setDate(d.getDate()+delta);el.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderAdmin();}
