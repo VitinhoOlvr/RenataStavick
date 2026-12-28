@@ -798,8 +798,12 @@ Selecione uma categoria e depois o procedimento desejado.
 <h4 class="font-serif text-lg text-nude-900 font-bold border-b border-nude-200 pb-2">Agendar Encaixe Manual</h4>
 <p class="text-xs text-nude-800">Para clientes que marcaram via WhatsApp ou Presencialmente (ficará com status confirmado).</p>
 <div class="space-y-2 text-xs">
-<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualName" placeholder="Nome da cliente" type="text"/>
-<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp (opcional)" type="tel"/>
+<div class="relative space-y-1">
+<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualName" placeholder="Clique ou digite o nome da cliente" type="text" autocomplete="off" onfocus="renderManualClientSuggestions(true)" oninput="renderManualClientSuggestions(false)" onblur="setTimeout(hideManualClientSuggestions,180)"/>
+<div id="manualClientSuggestions" class="hidden absolute z-50 left-0 right-0 top-full mt-1 max-h-52 overflow-y-auto rounded-xl border border-nude-200 bg-white shadow-lg"></div>
+<p class="text-[10px] text-nude-600">Selecione uma cliente cadastrada ou digite um nome novo.</p>
+</div>
+<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp (opcional)" type="tel" inputmode="tel" oninput="this.value=formatBrazilPhoneInput(this.value)"/>
 <label class="block text-[11px] font-semibold text-nude-800" for="manualService">Procedimento <span id="manualServiceCount" class="font-normal text-nude-600"></span></label>
 <select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualService" onchange="renderAdmin()">
   <option value="">Carregando procedimentos...</option>
@@ -943,7 +947,7 @@ async function refreshRemoteState(asAdmin = false) {
   const result = await renataApi(asAdmin ? 'get-admin' : 'get-public');
   if (!result.state) return false;
   if (asAdmin) {
-    state = { ...result.state, services: mergeRenataServices(result.state.services), appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [] };
+    state = { ...result.state, services: mergeRenataServices(result.state.services), appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [], clients: Array.isArray(result.state.clients) ? result.state.clients : [] };
   } else {
     if (Array.isArray(result.state.services) && result.state.services.length) state.services = mergeRenataServices(result.state.services);
     else state.services = mergeRenataServices(state.services);
@@ -1007,7 +1011,8 @@ function loadState() {
         services: [...defaultServices, ...(parsed.services || []).filter(old => !defaultServices.some(base => base.id === old.id) && !defaultServices.some(base => base.name.toLowerCase() === String(old.name || '').toLowerCase()))].map(s => ({...s, price: Number(s.price) > 0 ? Number(s.price) : 100, prazo_manutencao_dias: Number(s.prazo_manutencao_dias)||0})),
         appointments: (parsed.appointments || []).map(a => { const total=Number(a.price||100); const deposit=Number(a.depositAmount ?? Math.round(total*.15*100)/100); return {...a, paymentChoice:a.paymentChoice||'deposit', depositStatus:a.depositStatus || (a.status === 'confirmed' ? 'approved' : 'pending'), depositAmount:deposit, balanceDue:Number(a.balanceDue ?? Math.max(0,total-deposit)), payments:Array.isArray(a.payments)?a.payments:[]}; }),
         manualBlocks: parsed.manualBlocks || [],
-        clientHistory: Array.isArray(parsed.clientHistory) ? parsed.clientHistory : []
+        clientHistory: Array.isArray(parsed.clientHistory) ? parsed.clientHistory : [],
+        clients: Array.isArray(parsed.clients) ? parsed.clients : []
       };
     }
     // Primeira abertura desta versão: preserva os serviços, mas inicia a agenda vazia
@@ -1023,7 +1028,7 @@ function loadState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState));
     return cleanState;
   } catch(e) {
-    return { services: defaultServices.map(s=>({...s, prazo_manutencao_dias: Number(s.prazo_manutencao_dias)||0})), appointments: [], manualBlocks: [], clientHistory: [] };
+    return { services: defaultServices.map(s=>({...s, prazo_manutencao_dias: Number(s.prazo_manutencao_dias)||0})), appointments: [], manualBlocks: [], clientHistory: [], clients: [] };
   }
 }
 
@@ -1553,7 +1558,7 @@ async function loginAdmin() {
     localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
+      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [], clients: Array.isArray(remote.state.clients) ? remote.state.clients : [] };
     } else {
       await renataApi('save-admin', { state });
     }
@@ -2024,6 +2029,68 @@ function removeAppointment(id) {
   showToast('Agendamento cancelado. O registro foi preservado.');
 }
 
+
+function normalizeClientKey(value) {
+  return String(value || '').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function getKnownClients() {
+  const map = new Map();
+  const add = (name, phone) => {
+    name = String(name || '').trim();
+    if (!name) return;
+    const digits = String(phone || '').replace(/\D/g, '');
+    const key = digits || normalizeClientKey(name);
+    const previous = map.get(key);
+    map.set(key, { name: previous?.name || name, phone: digits ? formatBrazilPhoneInput(digits) : (previous?.phone || '') });
+  };
+  (Array.isArray(state.clients) ? state.clients : []).forEach(c => add(c.name, c.phone));
+  (Array.isArray(state.appointments) ? state.appointments : []).forEach(a => add(a.name, a.phone));
+  (Array.isArray(state.clientHistory) ? state.clientHistory : []).forEach(c => add(c.name, c.phone));
+  return [...map.values()].sort((a,b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+function getManualClientMatches() {
+  const term = normalizeClientKey(document.getElementById('manualName')?.value || '');
+  const clients = getKnownClients();
+  return term ? clients.filter(c => normalizeClientKey(c.name).includes(term) || String(c.phone || '').includes(term)) : clients;
+}
+function renderManualClientSuggestions(showAll = false) {
+  const box = document.getElementById('manualClientSuggestions');
+  if (!box) return;
+  const term = document.getElementById('manualName')?.value || '';
+  const clients = showAll && !term.trim() ? getKnownClients() : getManualClientMatches();
+  if (!clients.length) {
+    box.innerHTML = '<p class="px-3 py-2 text-xs text-nude-600">' + (term.trim() ? 'Nova cliente: será cadastrada ao salvar o encaixe.' : 'Nenhuma cliente cadastrada ainda.') + '</p>';
+  } else {
+    box.innerHTML = clients.map((c,i) => '<button type="button" onclick="selectManualClient(' + i + ')" class="w-full text-left px-3 py-2.5 hover:bg-rose-50 border-b border-nude-100 last:border-0"><span class="block text-xs font-semibold text-nude-900">' + escapeHtml(c.name) + '</span><span class="block text-[10px] text-nude-600">' + escapeHtml(c.phone || 'Telefone não cadastrado') + '</span></button>').join('');
+  }
+  box.classList.remove('hidden');
+}
+function hideManualClientSuggestions() {
+  document.getElementById('manualClientSuggestions')?.classList.add('hidden');
+}
+function selectManualClient(index) {
+  const c = getManualClientMatches()[index];
+  if (!c) return;
+  document.getElementById('manualName').value = c.name;
+  const phone = document.getElementById('manualPhone');
+  if (phone) phone.value = c.phone || '';
+  hideManualClientSuggestions();
+}
+function saveKnownClient(name, phone) {
+  const cleanName = String(name || '').trim();
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!cleanName) return;
+  state.clients = Array.isArray(state.clients) ? state.clients : [];
+  const byPhone = digits ? state.clients.find(c => String(c.phone || '').replace(/\D/g, '') === digits) : null;
+  const existing = byPhone || state.clients.find(c => normalizeClientKey(c.name) === normalizeClientKey(cleanName));
+  if (existing) {
+    existing.name = cleanName;
+    if (digits) existing.phone = formatBrazilPhoneInput(digits);
+  } else {
+    state.clients.push({ id: 'client_' + Math.random().toString(36).slice(2,10), name: cleanName, phone: digits ? formatBrazilPhoneInput(digits) : '', createdAt: new Date().toISOString() });
+  }
+}
+
 function addManualBooking() {
   const name = document.getElementById('manualName').value.trim();
   const phone = document.getElementById('manualPhone').value.trim();
@@ -2044,6 +2111,8 @@ function addManualBooking() {
   const endM = startM + service.duration;
   const conflict = state.appointments.some(b=>b.date===date && b.status!=='rejected' && b.status!=='cancelled' && startM < timeToMinutes(b.time)+(Number(b.duration)||60) && endM > timeToMinutes(b.time)) || (state.manualBlocks||[]).some(b=>b.date===date && startM < timeToMinutes(b.end) && endM > timeToMinutes(b.start));
   if(conflict){showToast('Este período conflita com outro atendimento ou bloqueio.');return;}
+
+  saveKnownClient(name, phone);
 
   const appt = {
     id: token.slice(0, 8),
@@ -2185,7 +2254,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   try {
     const remote = await renataApi('get-admin');
     if (remote.state) {
-      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [] };
+      state = { ...remote.state, services: mergeRenataServices(remote.state.services), appointments: Array.isArray(remote.state.appointments) ? remote.state.appointments : [], manualBlocks: Array.isArray(remote.state.manualBlocks) ? remote.state.manualBlocks : [], clientHistory: Array.isArray(remote.state.clientHistory) ? remote.state.clientHistory : [], clients: Array.isArray(remote.state.clients) ? remote.state.clients : [] };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
     isAdminLoggedIn = true;
