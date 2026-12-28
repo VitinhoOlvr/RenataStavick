@@ -95,6 +95,5 @@
       summary.appendChild(panel);
     }
     enhanceLookup();serviceCategoryFix();setupManualCalendar();
-    setInterval(()=>{enhanceLookup();serviceCategoryFix();},2000);
   });
 })();
