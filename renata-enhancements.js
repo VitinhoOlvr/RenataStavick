@@ -156,14 +156,52 @@
   function enhanceManualClientPicker(){
     const field=document.getElementById('manualName');
     const box=document.getElementById('manualClientSuggestions');
-    if(!field||!box||box.dataset.pointerFix)return;
-    box.dataset.pointerFix='1';
-    box.addEventListener('mousedown',event=>{
-      if(event.target.closest('button'))event.preventDefault();
-    });
-    box.style.zIndex='9999';
-    box.style.maxHeight='220px';
-    box.style.overflowY='auto';
+    if(!field||!field.parentElement)return;
+    // O seletor de clientes passa a ser um select nativo, igual ao seletor
+    // de procedimentos: ao tocar, abre a lista própria do sistema.
+    let select=document.getElementById('manualClientSelect');
+    if(!select){
+      select=document.createElement('select');
+      select.id='manualClientSelect';
+      select.className='w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-300';
+      select.innerHTML='<option value="">Selecione uma cliente cadastrada</option>';
+      field.parentElement.insertBefore(select,field);
+      field.placeholder='Digite o nome da nova cliente';
+      field.classList.add('hidden');
+      if(box)box.classList.add('hidden');
+      select.addEventListener('change',()=>{
+        const value=select.value;
+        const phone=document.getElementById('manualPhone');
+        if(value==='__new__'){
+          field.value='';
+          field.classList.remove('hidden');
+          field.focus();
+          if(phone)phone.value='';
+          return;
+        }
+        const client=getManualClientList().find(c=>c.key===value);
+        field.value=client?client.name:'';
+        field.classList.add('hidden');
+        if(phone)phone.value=client?.phone||'';
+      });
+    }
+    const current=field.value.trim();
+    const clients=getManualClientList();
+    select.innerHTML='<option value="">Selecione uma cliente cadastrada</option>'+
+      clients.map(c=>'<option value="'+c.key.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+String(c.name).replace(/&/g,'&amp;').replace(/</g,'&lt;')+(c.phone?' — '+String(c.phone):'')+'</option>').join('')+
+      '<option value="__new__">+ Cadastrar nova cliente</option>';
+    const match=clients.find(c=>c.name.toLocaleLowerCase('pt-BR')===current.toLocaleLowerCase('pt-BR'));
+    if(match){select.value=match.key;field.classList.add('hidden');}
+    else if(current){select.value='__new__';field.classList.remove('hidden');}
+    else {select.value='';field.classList.add('hidden');}
+  }
+  function getManualClientList(){
+    const map=new Map();
+    const add=(c)=>{const name=String(c?.name||'').trim();if(!name)return;const phone=String(c?.phone||'');const key=name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const prev=map.get(key);map.set(key,{key,name:prev?.name||name,phone:phone||prev?.phone||''});};
+    (Array.isArray(state.clients)?state.clients:[]).forEach(add);
+    (Array.isArray(state.appointments)?state.appointments:[]).forEach(add);
+    (Array.isArray(state.clientHistory)?state.clientHistory:[]).forEach(add);
+    return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   }
   const originalRenderAdmin=window.renderAdmin;
   if(typeof originalRenderAdmin==='function'&&!originalRenderAdmin.__clientPickerEnhanced){
