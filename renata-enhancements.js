@@ -159,13 +159,13 @@
     const records=[];
     (Array.isArray(state.clientDirectory)?state.clientDirectory:[]).forEach(c=>{if(c.name)records.push(c);});
     (Array.isArray(state.clientHistory)?state.clientHistory:[]).forEach(h=>{if(h.name)records.push(h);});
-    (Array.isArray(state.appointments)?state.appointments:[]).forEach(a=>{if(a.name)records.push(a);});
     const byName=new Map();
     records.forEach(r=>{
       const key=String(r.name||'').trim().toLocaleLowerCase('pt-BR');if(!key)return;
       const previous=byName.get(key),stamp=String(r.completedAt||r.realizedDate||r.date||'');
       if(!previous||stamp>previous.stamp||(!previous.phone&&r.phone))byName.set(key,{name:r.name,phone:r.phone||'',stamp,service:r.service||'',serviceId:r.serviceId||''});
     });
+    (Array.isArray(state.appointments)?state.appointments:[]).forEach(a=>{const key=String(a.name||'').trim().toLocaleLowerCase('pt-BR');if(key&&!byName.has(key))byName.set(key,{name:a.name,phone:a.phone||'',stamp:'',service:'',serviceId:''});});
     list.innerHTML=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(c=>'<option value="'+String(c.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>').join('');
     if(!nameField.dataset.clientPickerBound){
       nameField.dataset.clientPickerBound='1';
