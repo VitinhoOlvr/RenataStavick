@@ -57,7 +57,7 @@
   function serviceCategoryFix(){
     if(typeof bookingCategories==='undefined'||!Array.isArray(bookingCategories))return;
     const rules={
-      unhas:/unha|esmalt|manicure|pedicure|fibra|gel|blindagem|alongamento|banho de gel/,
+      unhas:/unha|esmalt|manicure|pedicure|p[eé]\s*tradicional|m[aã]o\s*tradicional|fibra|gel|blindagem|alongamento|banho de gel/i,
       cilios:/cílios|cilios|lash|volume brasileiro|volume egípcio|mega volume|efeito fox/,
       sobrancelhas:/sobrancelha|henna|brow|design/,
       facial:/pele|facial|hidragloss|hydra gloss|dermaplaning/,
