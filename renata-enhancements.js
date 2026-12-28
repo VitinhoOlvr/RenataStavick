@@ -1,0 +1,100 @@
+// Melhorias adicionais do Espaço Beleza Renata Stavick
+(function(){
+  const PIX_KEY='70049900000109';
+  const WA='5511974988468';
+  function toast(msg){if(typeof showToast==='function')showToast(msg);}
+  function getService(){
+    return typeof getCombinedService==='function'
+      ? getCombinedService(document.getElementById('bookingServiceSelect')?.value,document.getElementById('bookingAdditionalServiceSelect')?.value||'')
+      : null;
+  }
+  window.copyRenataPix=function(){
+    const fallback=()=>{const el=document.createElement('textarea');el.value=PIX_KEY;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove();toast('Chave Pix copiada!');};
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(PIX_KEY).then(()=>toast('Chave Pix copiada!')).catch(fallback);else fallback();
+  };
+  window.sendPixWhatsApp=function(){
+    const service=getService(),amount=service?Number(service.price).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'';
+    const msg='Olá, Renata! Quero pagar pelo Pix. Chave CNPJ: '+PIX_KEY+'.'+(amount?' Valor do procedimento: '+amount+'.':'')+' Pode confirmar os dados para transferência?';
+    window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
+  };
+  function enhanceLookup(){
+    const original=window.lookupBooking;
+    if(typeof original!=='function'||original.__phoneEnhanced)return;
+    const enhanced=async function(){
+      const field=document.getElementById('lookupTokenInput'),raw=(field?.value||'').trim(),digits=raw.replace(/\D/g,'');
+      if(digits.length===10||digits.length===11){
+        try{
+          const result=await renataApi('lookup-phone',{lookupPhone:digits});
+          if(!result.appointment?.token)throw new Error('Nenhum agendamento encontrado para esse WhatsApp.');
+          field.value=result.appointment.token;
+          return await original();
+        }catch(e){const box=document.getElementById('lookupResultContainer');if(box)box.innerHTML='<div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center text-xs text-rose-700"><b>Agendamento não encontrado.</b><p class="mt-1">'+String(e.message||'Confira o WhatsApp informado.')+'</p></div>';return;}
+      }
+      return original();
+    };
+    enhanced.__phoneEnhanced=true;window.lookupBooking=enhanced;
+  }
+  function serviceCategoryFix(){
+    if(!Array.isArray(window.bookingCategories))return;
+    const rules={
+      unhas:/unha|esmalt|manicure|pedicure|fibra|gel|blindagem|alongamento|banho de gel/,
+      cilios:/cílios|cilios|lash|volume brasileiro|volume egípcio|mega volume|efeito fox/,
+      sobrancelhas:/sobrancelha|henna|brow|design/,
+      facial:/pele|facial|hidragloss|hydra gloss|dermaplaning/,
+      remocao:/remoção|remocao/
+    };
+    bookingCategories.forEach(c=>{
+      const old=c.match,rx=rules[c.id];if(!rx)return;
+      c.match=function(s){return old(s)||rx.test(String(s.name||''));};
+    });
+    if(typeof renderBookingServicesSelect==='function')renderBookingServicesSelect();
+  }
+  function renderManualTimes(){
+    const box=document.getElementById('manualTimePicker'),date=document.getElementById('manualDate'),timeInput=document.getElementById('manualTime');
+    if(!box||!date||!timeInput)return;
+    const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null,day=date.value;
+    if(!day||!service){timeInput.value='';box.innerHTML='<p class="text-xs text-nude-700 bg-nude-50 rounded-xl p-3">Escolha a data e o procedimento para visualizar os horários livres.</p>';return;}
+    const duration=Number(service.duration)||60,bookings=state.appointments.filter(a=>a.date===day&&a.status!=='rejected'&&a.status!=='cancelled'),blocks=(state.manualBlocks||[]).filter(b=>b.date===day),now=new Date(),slots=[];
+    for(let m=480;m<=1140;m+=30){
+      const end=m+duration;
+      const conflict=bookings.some(a=>m<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||blocks.some(b=>m<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+      const past=day===localTodayISO()&&m<=now.getHours()*60+now.getMinutes();
+      slots.push({time:minutesToTime(m),free:!conflict&&!past});
+    }
+    const groups=[{title:'Manhã',items:slots.filter(x=>timeToMinutes(x.time)<720)},{title:'Tarde',items:slots.filter(x=>timeToMinutes(x.time)>=720&&timeToMinutes(x.time)<1080)},{title:'Noite',items:slots.filter(x=>timeToMinutes(x.time)>=1080)}];
+    box.innerHTML=groups.map(g=>'<div class="time-group"><div class="time-group-title">'+g.title+'</div><div class="time-grid">'+g.items.map(x=>'<button type="button" '+(x.free?'':'disabled')+' class="time-option '+(timeInput.value===x.time?'is-selected':'')+'" '+(x.free?'data-manual-time="'+x.time+'"':'')+' title="'+(x.free?'Horário livre':'Horário ocupado')+'">'+x.time+'</button>').join('')+'</div></div>').join('')+'<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span></div>';
+    box.querySelectorAll('[data-manual-time]').forEach(btn=>btn.addEventListener('click',()=>{timeInput.value=btn.dataset.manualTime;renderManualTimes();}));
+  }
+  function setupManualCalendar(){
+    const date=document.getElementById('manualDate'),time=document.getElementById('manualTime'),service=document.getElementById('manualService'),additional=document.getElementById('manualAdditionalService');
+    if(!date||!time)return;
+    time.classList.add('hidden');time.type='hidden';
+    const grid=time.parentElement;
+    if(grid&&!document.getElementById('manualTimePicker')){const box=document.createElement('div');box.id='manualTimePicker';box.className='col-span-2 time-groups';grid.appendChild(box);}
+    date.min=typeof localTodayISO==='function'?localTodayISO():'';
+    date.addEventListener('change',renderManualTimes);service?.addEventListener('change',()=>{updateAdditional();renderManualTimes();});additional?.addEventListener('change',renderManualTimes);
+    updateAdditional();renderManualTimes();
+  }
+  function updateAdditional(){
+    const primary=document.getElementById('manualService'),additional=document.getElementById('manualAdditionalService');
+    if(!primary||!additional||!Array.isArray(state.services))return;
+    const previous=additional.value;
+    additional.innerHTML='<option value="">Nenhum adicional</option>'+state.services.filter(s=>String(s.id)!==String(primary.value)).map(s=>'<option value="'+String(s.id).replace(/"/g,'&quot;')+'">'+String(s.name).replace(/</g,'&lt;')+' — '+(Number(s.duration)||60)+' min</option>').join('');
+    if(state.services.some(s=>String(s.id)===previous&&String(s.id)!==String(primary.value)))additional.value=previous;
+  }
+  const originalManual=window.renderManualServiceOptions;
+  if(typeof originalManual==='function'&&!originalManual.__calendarEnhanced){
+    const wrapped=function(){originalManual();updateAdditional();renderManualTimes();};
+    wrapped.__calendarEnhanced=true;window.renderManualServiceOptions=wrapped;
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    const summary=document.getElementById('bookingPaymentSummary');
+    if(summary&&!document.getElementById('renataPixPanel')){
+      const panel=document.createElement('div');panel.id='renataPixPanel';panel.className='mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2';
+      panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix</button><button type="button" onclick="sendPixWhatsApp()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Pix no WhatsApp</button></div><p class="text-[10px] text-emerald-800">Confira os dados da Renata antes de confirmar a transferência.</p>';
+      summary.appendChild(panel);
+    }
+    enhanceLookup();serviceCategoryFix();setupManualCalendar();
+    setInterval(()=>{enhanceLookup();serviceCategoryFix();},2000);
+  });
+})();
