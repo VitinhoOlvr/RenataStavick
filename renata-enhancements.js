@@ -151,6 +151,42 @@
     updateSelectedTimeInfo();
   };
 
+  function enhanceManualClientPicker(){
+    const nameField=document.getElementById('manualName'),phoneField=document.getElementById('manualPhone'),serviceField=document.getElementById('manualService');
+    if(!nameField||!phoneField)return;
+    let list=document.getElementById('manualClientOptions');
+    if(!list){list=document.createElement('datalist');list.id='manualClientOptions';nameField.insertAdjacentElement('afterend',list);nameField.setAttribute('list','manualClientOptions');}
+    const records=[];
+    (Array.isArray(state.clientDirectory)?state.clientDirectory:[]).forEach(c=>{if(c.name)records.push(c);});
+    (Array.isArray(state.clientHistory)?state.clientHistory:[]).forEach(h=>{if(h.name)records.push(h);});
+    (Array.isArray(state.appointments)?state.appointments:[]).forEach(a=>{if(a.name)records.push(a);});
+    const byName=new Map();
+    records.forEach(r=>{
+      const key=String(r.name||'').trim().toLocaleLowerCase('pt-BR');if(!key)return;
+      const previous=byName.get(key),stamp=String(r.completedAt||r.realizedDate||r.date||'');
+      if(!previous||stamp>previous.stamp||(!previous.phone&&r.phone))byName.set(key,{name:r.name,phone:r.phone||'',stamp,service:r.service||'',serviceId:r.serviceId||''});
+    });
+    list.innerHTML=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(c=>'<option value="'+String(c.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>').join('');
+    if(!nameField.dataset.clientPickerBound){
+      nameField.dataset.clientPickerBound='1';
+      const fill=()=>{
+        const typed=nameField.value.trim().toLocaleLowerCase('pt-BR'),match=byName.get(typed);if(!match)return;
+        if(match.phone)phoneField.value=match.phone;
+        let procedure=null;
+        if(match.serviceId)procedure=(state.services||[]).find(s=>String(s.id)===String(match.serviceId));
+        if(!procedure&&match.service)procedure=(state.services||[]).find(s=>String(s.name||'').trim().toLocaleLowerCase('pt-BR')===String(match.service).trim().toLocaleLowerCase('pt-BR'));
+        if(procedure&&serviceField){serviceField.value=procedure.id;serviceField.dispatchEvent(new Event('change',{bubbles:true}));}
+        const note=document.getElementById('manualClientAutofillNote');
+        if(note)note.textContent=(match.phone?'WhatsApp preenchido. ':'')+(procedure?'Último procedimento selecionado: '+procedure.name+'. ':'')+'Preencha a data e o horário.';
+      };
+      nameField.addEventListener('change',fill);nameField.addEventListener('blur',fill);
+    }
+  }
+  const originalRenderAdmin=window.renderAdmin;
+  if(typeof originalRenderAdmin==='function'&&!originalRenderAdmin.__clientPickerEnhanced){
+    const wrappedRenderAdmin=function(){const result=originalRenderAdmin.apply(this,arguments);enhanceManualClientPicker();return result;};
+    wrappedRenderAdmin.__clientPickerEnhanced=true;window.renderAdmin=wrappedRenderAdmin;
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     const lookupLabel=document.querySelector('#lookupView label');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';const lookupIntro=document.querySelector('#lookupView .text-center p');if(lookupIntro)lookupIntro.textContent='Consulte seu agendamento usando o WhatsApp informado na reserva ou o código recebido.';
     const summary=document.getElementById('bookingPaymentSummary');
@@ -159,6 +195,8 @@
       panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar chave</button><button type="button" onclick="copyRenataPixPayload()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix copia e cola</button><button type="button" onclick="sendPixWhatsApp()" class="col-span-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Enviar pelo WhatsApp</button></div><p class="text-[10px] text-emerald-800">Depois de copiar, abra o aplicativo do seu banco e escolha Pix. Você também pode escanear o QR Code acima. Confira os dados da Renata antes de confirmar a transferência.</p>';
       summary.appendChild(panel);addPixQr(panel);
     }
-    enhanceLookup();serviceCategoryFix();setupManualCalendar();
+    const manualName=document.getElementById('manualName');
+    if(manualName&&!document.getElementById('manualClientAutofillNote')){const note=document.createElement('p');note.id='manualClientAutofillNote';note.className='text-[10px] text-nude-600';note.textContent='Escolha uma cliente cadastrada para preencher WhatsApp e último procedimento.';manualName.insertAdjacentElement('afterend',note);}
+    enhanceManualClientPicker();enhanceLookup();serviceCategoryFix();setupManualCalendar();
   });
 })();
