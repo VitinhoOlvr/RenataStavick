@@ -35,7 +35,7 @@
     enhanced.__phoneEnhanced=true;window.lookupBooking=enhanced;
   }
   function serviceCategoryFix(){
-    if(!Array.isArray(window.bookingCategories))return;
+    if(typeof bookingCategories==='undefined'||!Array.isArray(bookingCategories))return;
     const rules={
       unhas:/unha|esmalt|manicure|pedicure|fibra|gel|blindagem|alongamento|banho de gel/,
       cilios:/cílios|cilios|lash|volume brasileiro|volume egípcio|mega volume|efeito fox/,
