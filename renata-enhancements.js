@@ -3,6 +3,20 @@
   const PIX_KEY='70049900000109';
   const WA='5511974988468';
   function toast(msg){if(typeof showToast==='function')showToast(msg);}
+  function tlv(id,value){value=String(value);return id+String(value.length).padStart(2,'0')+value;}
+  function pixPayload(){
+    const merchant=tlv('00','BR.GOV.BCB.PIX')+tlv('01',PIX_KEY);
+    const fields=tlv('00','01')+tlv('01','11')+tlv('26',merchant)+tlv('52','0000')+tlv('53','986')+tlv('58','BR')+tlv('59','RENATA STAVICK')+tlv('60','BRAGANCA')+tlv('62',tlv('05','***'))+'6304';
+    let crc=0xFFFF;for(let i=0;i<fields.length;i++){crc^=fields.charCodeAt(i)<<8;for(let j=0;j<8;j++)crc=crc&0x8000?(crc<<1)^0x1021:crc<<1;crc&=0xFFFF;}
+    return fields+crc.toString(16).toUpperCase().padStart(4,'0');
+  }
+  function addPixQr(panel){
+    const holder=document.createElement('div');holder.className='flex flex-col items-center gap-2 rounded-xl bg-white p-3 border border-emerald-100';
+    holder.innerHTML='<div id="renataPixQr" class="min-h-[180px] min-w-[180px] flex items-center justify-center"></div><span class="text-[10px] text-emerald-800 text-center">Escaneie o QR Code no aplicativo do seu banco</span>';
+    const actions=panel.querySelector('.grid');if(actions)panel.insertBefore(holder,actions);
+    const draw=()=>{if(window.QRCode&&document.getElementById('renataPixQr')){document.getElementById('renataPixQr').innerHTML='';new QRCode(document.getElementById('renataPixQr'),{text:pixPayload(),width:180,height:180,colorDark:'#173d2b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});}};
+    if(window.QRCode)draw();else{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=draw;document.head.appendChild(s);}
+  }
   function getService(){
     return typeof getCombinedService==='function'
       ? getCombinedService(document.getElementById('bookingServiceSelect')?.value,document.getElementById('bookingAdditionalServiceSelect')?.value||'')
@@ -88,11 +102,11 @@
     wrapped.__calendarEnhanced=true;window.renderManualServiceOptions=wrapped;
   }
   document.addEventListener('DOMContentLoaded',()=>{
-    const summary=document.getElementById('bookingPaymentSummary');
+    const lookupLabel=document.querySelector('label[for="lookupTokenInput"]');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';\n    const summary=document.getElementById('bookingPaymentSummary');
     if(summary&&!document.getElementById('renataPixPanel')){
       const panel=document.createElement('div');panel.id='renataPixPanel';panel.className='mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2';
       panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix</button><button type="button" onclick="sendPixWhatsApp()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Pix no WhatsApp</button></div><p class="text-[10px] text-emerald-800">Confira os dados da Renata antes de confirmar a transferência.</p>';
-      summary.appendChild(panel);
+      summary.appendChild(panel);addPixQr(panel);
     }
     enhanceLookup();serviceCategoryFix();setupManualCalendar();
   });
