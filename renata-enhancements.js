@@ -26,6 +26,11 @@
     const fallback=()=>{const el=document.createElement('textarea');el.value=PIX_KEY;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove();toast('Chave Pix copiada!');};
     if(navigator.clipboard?.writeText)navigator.clipboard.writeText(PIX_KEY).then(()=>toast('Chave Pix copiada!')).catch(fallback);else fallback();
   };
+  window.copyRenataPixPayload=function(){
+    const payload=pixPayload();
+    const fallback=()=>{const el=document.createElement('textarea');el.value=payload;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove();toast('Código Pix copia e cola copiado!');};
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(payload).then(()=>toast('Código Pix copia e cola copiado!')).catch(fallback);else fallback();
+  };
   window.sendPixWhatsApp=function(){
     const service=getService(),amount=service?Number(service.price).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'';
     const msg='Olá, Renata! Quero pagar pelo Pix. Chave CNPJ: '+PIX_KEY+'.'+(amount?' Valor do procedimento: '+amount+'.':'')+' Pode confirmar os dados para transferência?';
@@ -107,7 +112,7 @@
     const summary=document.getElementById('bookingPaymentSummary');
     if(summary&&!document.getElementById('renataPixPanel')){
       const panel=document.createElement('div');panel.id='renataPixPanel';panel.className='mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2';
-      panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix</button><button type="button" onclick="sendPixWhatsApp()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Pix no WhatsApp</button></div><p class="text-[10px] text-emerald-800">Confira os dados da Renata antes de confirmar a transferência.</p>';
+      panel.innerHTML='<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-900">Pague pelo Pix</b><span class="text-[10px] text-emerald-700">Chave CNPJ</span></div><p class="font-mono text-sm font-bold text-emerald-900 break-all">'+PIX_KEY+'</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="copyRenataPix()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar chave</button><button type="button" onclick="copyRenataPixPayload()" class="rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Copiar Pix copia e cola</button><button type="button" onclick="sendPixWhatsApp()" class="col-span-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fab fa-whatsapp mr-1"></i>Enviar pelo WhatsApp</button></div><p class="text-[10px] text-emerald-800">Depois de copiar, abra o aplicativo do seu banco e escolha Pix. Você também pode escanear o QR Code acima. Confira os dados da Renata antes de confirmar a transferência.</p>';
       summary.appendChild(panel);addPixQr(panel);
     }
     enhanceLookup();serviceCategoryFix();setupManualCalendar();
