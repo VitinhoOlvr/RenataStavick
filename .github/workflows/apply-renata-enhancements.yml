@@ -31,3 +31,5 @@ jobs:
           git diff --cached --quiet || git commit -m "Load Renata booking and Pix enhancements"
           git push
 # Trigger the one-time site integration job.
+
+# Retry against the latest main branch head.
