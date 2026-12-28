@@ -57,15 +57,17 @@
   function serviceCategoryFix(){
     if(typeof bookingCategories==='undefined'||!Array.isArray(bookingCategories))return;
     const rules={
-      unhas:/unha|esmalt|manicure|pedicure|fibra|gel|blindagem|alongamento|banho de gel/i,
-      cilios:/cílios|cilios|lash|volume brasileiro|volume egípcio|mega volume|efeito fox/,
-      sobrancelhas:/sobrancelha|henna|brow|design/,
-      facial:/pele|facial|hidragloss|hydra gloss|dermaplaning/,
-      remocao:/remoção|remocao/
+      unhas:/unha|esmalta|manicure|pedicure|fibra|gel|blindagem|alongamento/i,
+      cilios:/cílios|cilios|lash|volume brasileiro|volume egípcio|mega volume|efeito fox/i,
+      sobrancelhas:/sobrancelha|henna|brow|design/i,
+      facial:/pele|facial|hidragloss|hydra gloss|dermaplaning/i,
+      remocao:/remoção|remocao/i
     };
     bookingCategories.forEach(c=>{
-      const old=c.match,rx=rules[c.id];if(!rx)return;
-      c.match=function(s){return old(s)||rx.test(String(s.name||''));};
+      const original=c.match,rx=rules[c.id];if(!rx)return;
+      c.match=function(service){
+        return original(service)||rx.test(String(service?.name||''))||rx.test(String(service?.id||''));
+      };
     });
     if(typeof renderBookingServicesSelect==='function')renderBookingServicesSelect();
   }
@@ -208,6 +210,8 @@
     const wrappedRenderAdmin=function(){const result=originalRenderAdmin.apply(this,arguments);enhanceManualClientPicker();return result;};
     wrappedRenderAdmin.__clientPickerEnhanced=true;window.renderAdmin=wrappedRenderAdmin;
   }
+  // Aplica as regras também imediatamente, sem depender do momento do DOMContentLoaded.
+  serviceCategoryFix();
   document.addEventListener('DOMContentLoaded',()=>{
     const lookupLabel=document.querySelector('#lookupView label');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';const lookupIntro=document.querySelector('#lookupView .text-center p');if(lookupIntro)lookupIntro.textContent='Consulte seu agendamento usando o WhatsApp informado na reserva ou o código recebido.';
     const summary=document.getElementById('bookingPaymentSummary');
