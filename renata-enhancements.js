@@ -107,6 +107,50 @@
     const wrapped=function(){originalManual();updateAdditional();renderManualTimes();};
     wrapped.__calendarEnhanced=true;window.renderManualServiceOptions=wrapped;
   }
+
+  // Dezembro/2026: permitir agendamentos até 22h e repetir o mesmo procedimento.
+  const originalChosenServices=window.getChosenServices;
+  window.getChosenServices=function(primaryId,additionalId){
+    return [primaryId,additionalId].filter(Boolean).map(id=>state.services.find(s=>String(s.id)===String(id))).filter(Boolean);
+  };
+  window.getCombinedService=function(primaryId,additionalId){
+    const items=window.getChosenServices(primaryId,additionalId);
+    if(!items.length)return null;
+    return {...items[0],id:items[0].id,serviceIds:items.map(s=>s.id),name:items.map(s=>s.name).join(' + '),price:items.reduce((n,s)=>n+(Number(s.price)||0),0),duration:items.reduce((n,s)=>n+(Number(s.duration)||60),0)};
+  };
+  const originalRenderTimes=window.renderTimes;
+  window.renderTimes=function(){
+    const date=document.getElementById('bookingDateInput')?.value||'';
+    if(date<'2027-01-01'||date>'2026-12-31')return originalRenderTimes();
+    const serviceId=document.getElementById('bookingServiceSelect')?.value||'';
+    const additional=document.getElementById('bookingAdditionalServiceSelect');
+    if(additional&&serviceId){
+      const current=additional.value;
+      const opts='<option value="">Nenhum adicional</option>'+state.services.map(s=>'<option value="'+String(s.id).replace(/"/g,'&quot;')+'">'+escapeHtml(s.name)+' — '+formatMoney(s.price)+' ('+(Number(s.duration)||60)+' min)</option>').join('');
+      additional.innerHTML=opts;
+      if(state.services.some(s=>String(s.id)===String(current)))additional.value=current;
+    }
+    originalRenderTimes();
+    const timeSelect=document.getElementById('bookingTimeSelect');
+    const visual=document.getElementById('visualTimePicker');
+    const selected=getCombinedService(serviceId,additional?.value||'');
+    if(!selected||!date||!timeSelect||!visual)return;
+    const duration=Number(selected.duration)||60, bookings=state.appointments.filter(a=>a.date===date&&a.status!=='rejected'&&a.status!=='cancelled'), blocks=(state.manualBlocks||[]).filter(b=>b.date===date);
+    const available=[],blocked=[];
+    for(let m=480;m+duration<=1320;m+=30){
+      const end=m+duration;
+      const collision=bookings.some(a=>m<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||blocks.some(b=>m<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+      const past=date===localTodayISO()&&m<=new Date().getHours()*60+new Date().getMinutes();
+      (collision||past?blocked:available).push(minutesToTime(m));
+    }
+    timeSelect.innerHTML='<option value="">Selecione um horário</option>'+available.map(t=>'<option value="'+t+'">'+t+'</option>').join('');
+    const current=timeSelect.value;
+    const all=[...available,...blocked].sort((a,b)=>timeToMinutes(a)-timeToMinutes(b));
+    const groups=[{title:'Manhã',times:all.filter(t=>timeToMinutes(t)<720)},{title:'Tarde',times:all.filter(t=>timeToMinutes(t)>=720&&timeToMinutes(t)<1080)},{title:'Noite',times:all.filter(t=>timeToMinutes(t)>=1080)}];
+    visual.innerHTML=groups.map(g=>'<div class="time-group"><div class="time-group-title">'+g.title+'</div><div class="time-grid">'+g.times.map(t=>{const free=available.includes(t);return '<button type="button" '+(free?'':'disabled')+' class="time-option '+(t===current?'is-selected ':'')+(free?'':'opacity-60')+'" '+(free?'onclick="selectVisualTime(\''+t+'\')"':'')+'>'+t+'</button>';}).join('')+'</div></div>').join('')+'<p class="text-[10px] text-nude-600">Horário especial de dezembro: agendamentos até 22h. Os períodos ocupados continuam bloqueados.</p>';
+    updateSelectedTimeInfo();
+  };
+
   document.addEventListener('DOMContentLoaded',()=>{
     const lookupLabel=document.querySelector('#lookupView label');if(lookupLabel)lookupLabel.textContent='WhatsApp cadastrado ou código do agendamento';const lookupInput=document.getElementById('lookupTokenInput');if(lookupInput)lookupInput.placeholder='Digite seu WhatsApp com DDD ou código';const lookupIntro=document.querySelector('#lookupView .text-center p');if(lookupIntro)lookupIntro.textContent='Consulte seu agendamento usando o WhatsApp informado na reserva ou o código recebido.';
     const summary=document.getElementById('bookingPaymentSummary');
