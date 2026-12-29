@@ -340,7 +340,8 @@
   window.renataAgendaToday=function(){selectedDay=iso(new Date());const f=document.getElementById('adminFilterDate');if(f)f.value=selectedDay;render();};
   window.renataAgendaOpen=openSheet;
   const oldRender=window.renderAdmin;
-  if(typeof oldRender==='function')window.renderAdmin=function(){oldRender.apply(this,arguments);render();};
+  let firstAdminAgendaRender=true;
+  if(typeof oldRender==='function')window.renderAdmin=function(){oldRender.apply(this,arguments);if(firstAdminAgendaRender&&typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn){firstAdminAgendaRender=false;if(typeof switchRenataAdminTab==='function')switchRenataAdminTab('agenda',false);}render();};
   document.addEventListener('DOMContentLoaded',()=>{const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);});
   if(document.readyState!=='loading'){const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);}
 })();
