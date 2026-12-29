@@ -225,3 +225,122 @@
     enhanceManualClientPicker();enhanceLookup();serviceCategoryFix();setupManualCalendar();
   });
 })();
+
+// Agenda visual semanal exclusiva do painel administrativo Renata Stavick.
+(function(){
+  if(window.__renataVisualAgendaInstalled)return;
+  window.__renataVisualAgendaInstalled=true;
+  const DAY_START=8*60,DAY_END=22*60,PIXELS_PER_MINUTE=1.15;
+  let selectedDay='';
+  const pad=n=>String(n).padStart(2,'0');
+  const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  const fromISO=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return new Date(y||2026,(m||1)-1,d||1,12);};
+  const escape=s=>typeof escapeHtml==='function'?escapeHtml(s):String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const money=n=>typeof formatMoney==='function'?formatMoney(n):'R$ '+Number(n||0).toFixed(2);
+  const statusLabel=a=>a.status==='completed'?'Realizado':a.status==='confirmed'?'Confirmado':a.status==='pending'?'Por confirmar':'Cancelado';
+  function ensureStyles(){
+    if(document.getElementById('renata-visual-agenda-style'))return;
+    const style=document.createElement('style');style.id='renata-visual-agenda-style';
+    style.textContent=`
+      #renataVisualAgenda{font-family:inherit;color:#463638}
+      #renataVisualAgenda .rva-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+      #renataVisualAgenda .rva-day{border:1px solid #eadcda;background:#fffaf7;border-radius:12px;padding:8px 2px;text-align:center;color:#7e6664;min-width:0}
+      #renataVisualAgenda .rva-day strong{display:block;font-size:15px;color:#463638;margin-top:3px}
+      #renataVisualAgenda .rva-day.active{background:#b76e79;border-color:#b76e79;color:white}
+      #renataVisualAgenda .rva-day.active strong{color:white}
+      #renataVisualAgenda .rva-scroll{overflow:auto;max-height:70vh;border:1px solid #eadcda;border-radius:14px;background:#fff}
+      #renataVisualAgenda .rva-timeline{position:relative;min-width:270px;margin-left:48px;height:${(DAY_END-DAY_START)*PIXELS_PER_MINUTE}px;background:repeating-linear-gradient(to bottom,transparent 0,​transparent ${30*PIXELS_PER_MINUTE-1}px,#eee5e1 ${30*PIXELS_PER_MINUTE-1}px,#eee5e1 ${30*PIXELS_PER_MINUTE}px)}
+      #renataVisualAgenda .rva-hour{position:absolute;left:-48px;width:42px;transform:translateY(-8px);font-size:11px;color:#9b8580;text-align:right}
+      #renataVisualAgenda .rva-appt{position:absolute;left:5px;right:5px;border:1px solid;border-left-width:4px;border-radius:9px;padding:5px 8px;overflow:hidden;text-align:left;cursor:pointer;font-size:11px;line-height:1.35;box-shadow:0 2px 5px #4636380b}
+      #renataVisualAgenda .rva-appt:focus-visible{outline:3px solid #9e5661;outline-offset:2px}
+      #renataVisualAgenda .rva-appt .rva-time{font-weight:800;font-size:10px;display:block;margin-bottom:2px}
+      #renataVisualAgenda .rva-empty{position:absolute;inset:0;display:grid;place-items:center;color:#9b8580;font-size:12px;pointer-events:none}
+      #renataAppointmentSheet{position:fixed;inset:0;z-index:9999;background:#2b202277;display:none;align-items:flex-end;justify-content:center;padding:12px}
+      #renataAppointmentSheet.open{display:flex}
+      #renataAppointmentSheet .rva-sheet{background:#fffaf7;border:1px solid #eadcda;border-radius:22px 22px 16px 16px;padding:18px;width:min(100%,480px);max-height:82vh;overflow:auto;box-shadow:0 18px 60px #2b202244}
+      #renataAppointmentSheet button{border:1px solid #eadcda;border-radius:12px;padding:11px 10px;font-size:12px;font-weight:700;background:#fff;color:#704b4b}
+      #renataAppointmentSheet .rva-primary{background:#b76e79;color:white;border-color:#b76e79}
+      @media(min-width:640px){#renataAppointmentSheet{align-items:center}}
+    `;
+    document.head.appendChild(style);
+  }
+  function buildHost(){
+    const panel=document.getElementById('renataTabAgenda');if(!panel)return null;
+    let host=document.getElementById('renataVisualAgenda');
+    if(!host){host=document.createElement('section');host.id='renataVisualAgenda';host.className='bg-white rounded-2xl border border-nude-200 shadow-sm p-3 sm:p-5 space-y-3';panel.insertBefore(host,panel.firstChild);}
+    return host;
+  }
+  function openSheet(id){
+    const a=(state.appointments||[]).find(x=>String(x.id)===String(id));if(!a)return;
+    const sheet=document.getElementById('renataAppointmentSheet');if(!sheet)return;
+    const phone=String(a.phone||'').replace(/\D/g,'');
+    const whatsapp=phone?(phone.startsWith('55')?phone:'55'+phone):'';
+    const date=a.date?fromISO(a.date).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}):'Data não informada';
+    const total=(a.payments||[]).reduce((n,p)=>n+Number(p.amount||0),0);
+    const balance=Math.max(0,Number(a.balanceDue??(Number(a.price||0)-total))||0);
+    sheet.innerHTML=`<div class="rva-sheet">
+      <div class="flex items-start justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest font-bold text-rose-600">Detalhes do atendimento</p><h3 class="font-serif text-xl text-nude-900">${escape(a.name||'Cliente')}</h3><p class="text-xs text-nude-700">${escape(a.service||'Procedimento')}</p></div><button type="button" aria-label="Fechar" onclick="document.getElementById('renataAppointmentSheet').classList.remove('open')">✕</button></div>
+      <div class="my-4 rounded-xl bg-nude-50 border border-nude-200 p-3 text-xs text-nude-800 space-y-1"><p><b>Horário:</b> ${escape(a.time||'--:--')} – ${escape(a.endTime||'--:--')}</p><p><b>Data:</b> ${escape(date)}</p><p><b>Status:</b> ${statusLabel(a)}</p><p><b>Valor:</b> ${money(a.price)}</p>${a.note?`<p><b>Observação:</b> ${escape(a.note)}</p>`:''}</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="rva-primary" ${phone?`onclick="window.location.href='tel:${phone}'"`:'disabled'}>☎ Ligar</button>
+        <button type="button" class="rva-primary" ${whatsapp?`onclick="window.open('https://wa.me/${whatsapp}','_blank','noopener,noreferrer')"`:'disabled'}>WhatsApp · Abrir chat</button>
+        <button type="button" ${whatsapp?`onclick="window.renataAgendaMessage('${String(a.id).replace(/'/g,'')}','reminder')"`:'disabled'}>Enviar lembrete</button>
+        <button type="button" ${whatsapp?`onclick="window.renataAgendaMessage('${String(a.id).replace(/'/g,'')}','custom')"`:'disabled'}>Mensagem pré-definida</button>
+        <button type="button" onclick="editAppointment('${String(a.id).replace(/'/g,'' )}');document.getElementById('renataAppointmentSheet').classList.remove('open')">✎ Editar</button>
+        <button type="button" onclick="if(confirm('Deseja cancelar este agendamento?')){removeAppointment('${String(a.id).replace(/'/g,'')}');document.getElementById('renataAppointmentSheet').classList.remove('open')}">Excluir / cancelar</button>
+      </div>
+      <div class="mt-3 rounded-xl border border-nude-200 p-3"><p class="text-xs font-bold text-nude-900 mb-2">Adicionar cobrança</p><p class="text-xs text-nude-700 mb-2">Saldo pendente: <b>${money(balance)}</b></p><div class="flex gap-2"><input id="rvaChargeAmount" type="number" min="0.01" max="${balance.toFixed(2)}" step="0.01" placeholder="Valor recebido (R$)" class="min-w-0 flex-1 rounded-xl border border-nude-200 bg-white px-3 py-2 text-xs"><button type="button" class="rva-primary" onclick="window.renataAgendaCharge('${String(a.id).replace(/'/g,'')}')">Registrar</button></div></div>
+      <button type="button" class="w-full mt-3" onclick="document.getElementById('renataAppointmentSheet').classList.remove('open')">Fechar</button>
+    </div>`;
+    sheet.classList.add('open');
+  }
+  window.renataAgendaMessage=function(id,type){
+    const a=(state.appointments||[]).find(x=>String(x.id)===String(id));if(!a)return;
+    const phone=String(a.phone||'').replace(/\D/g,'');if(!phone)return;
+    const number=phone.startsWith('55')?phone:'55'+phone;
+    const date=a.date?fromISO(a.date).toLocaleDateString('pt-BR'):'data combinada';
+    const defaultText=type==='reminder'?`Olá, ${a.name||'tudo bem'}! 💗 Passando para lembrar do seu horário no Espaço Beleza Renata Stavick, dia ${date}, às ${a.time}. Te espero!`:`Olá, ${a.name||'tudo bem'}! Aqui é a Renata. Estou entrando em contato sobre seu atendimento de ${a.service||'procedimento'} no dia ${date}, às ${a.time}. 💗`;
+    const msg=type==='custom'?prompt('Mensagem para a cliente:',defaultText):defaultText;if(msg===null)return;
+    window.open('https://wa.me/'+number+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
+  };
+  window.renataAgendaCharge=function(id){
+    const field=document.getElementById('rvaChargeAmount'),a=(state.appointments||[]).find(x=>String(x.id)===String(id));if(!a||!field)return;
+    if(a.status!=='confirmed'&&a.status!=='completed'){alert('Confirme o atendimento antes de registrar uma cobrança.');return;}
+    const hidden=document.createElement('input');hidden.type='hidden';hidden.id='payment-'+id;hidden.value=field.value;document.body.appendChild(hidden);
+    try{registerDayPayment(id);}finally{hidden.remove();}
+    document.getElementById('renataAppointmentSheet')?.classList.remove('open');
+  };
+  function render(){
+    if(!window.isAdminLoggedIn && typeof isAdminLoggedIn!=='undefined'&&!isAdminLoggedIn)return;
+    const host=buildHost();if(!host||typeof state==='undefined')return;
+    ensureStyles();
+    if(!selectedDay){const date=document.getElementById('adminFilterDate')?.value;selectedDay=date||iso(new Date());}
+    const base=fromISO(selectedDay),weekStart=new Date(base);weekStart.setDate(base.getDate()-base.getDay());
+    const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    const week=Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);const key=iso(d);return `<button type="button" class="rva-day ${key===selectedDay?'active':''}" onclick="window.renataAgendaSelectDay('${key}')"><span class="text-[10px]">${dayNames[i]}</span><strong>${d.getDate()}</strong></button>`;}).join('');
+    const month=base.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+    const appts=(state.appointments||[]).filter(a=>a.date===selectedDay&&!['rejected','cancelled'].includes(a.status)&&a.time);
+    const blocks=(state.manualBlocks||[]).filter(b=>b.date===selectedDay);
+    const hourMarks=Array.from({length:29},(_,i)=>{const m=DAY_START+i*30;return `<span class="rva-hour" style="top:${i*30*PIXELS_PER_MINUTE}px">${pad(Math.floor(m/60))}:${pad(m%60)}</span>`;}).join('');
+    const colors=a=>a.status==='completed'?['#e7f3e9','#9ac5a1','#326b40']:a.status==='pending'?['#fff1df','#e8c18b','#80551e']:['#f8e8e9','#d9a3a7','#874b55'];
+    const appointmentBlocks=appts.map(a=>{
+      const start=timeToMinutes(a.time),duration=Math.max(15,Number(a.duration)||60),top=(start-DAY_START)*PIXELS_PER_MINUTE,height=Math.max(32,duration*PIXELS_PER_MINUTE),c=colors(a);
+      if(start<DAY_START||start>=DAY_END)return '';
+      return `<button type="button" class="rva-appt" style="top:${top}px;height:${Math.min(height,(DAY_END-start)*PIXELS_PER_MINUTE)}px;background:${c[0]};border-color:${c[1]};color:${c[2]}" onclick="window.renataAgendaOpen('${String(a.id).replace(/'/g,'')}')" aria-label="${escape(a.name)} ${escape(a.time)}"><span class="rva-time">${escape(a.time)} – ${escape(a.endTime||minutesToTime(start+duration))} · ${statusLabel(a)}</span><b>${escape(a.name||'Cliente')}</b><br>${escape(a.service||'Procedimento')}${a.note?'<br>✎ '+escape(a.note):''}</button>`;
+    }).join('');
+    const blockHtml=blocks.map(b=>{const start=timeToMinutes(b.start),height=Math.max(25,(timeToMinutes(b.end)-start)*PIXELS_PER_MINUTE);return `<div class="absolute left-1 right-1 border border-dashed border-nude-300 bg-nude-100/90 text-nude-700 rounded-md px-2 py-1 text-[10px] overflow-hidden pointer-events-none" style="top:${(start-DAY_START)*PIXELS_PER_MINUTE}px;height:${height}px">Indisponível · ${escape(b.reason||'Bloqueio')}</div>`;}).join('');
+    host.innerHTML=`<div class="flex items-center justify-between gap-2"><div><p class="text-[10px] uppercase tracking-widest font-bold text-rose-600">Agenda profissional</p><h3 class="font-serif text-xl text-nude-900 capitalize">${month}</h3></div><div class="flex gap-2"><button type="button" class="rounded-xl border border-nude-200 bg-nude-50 px-3 py-2 text-xs font-bold" onclick="window.renataAgendaMove(-7)">‹ Semana</button><button type="button" class="rounded-xl bg-rose-500 text-white px-3 py-2 text-xs font-bold" onclick="window.renataAgendaToday()">Hoje</button><button type="button" class="rounded-xl border border-nude-200 bg-nude-50 px-3 py-2 text-xs font-bold" onclick="window.renataAgendaMove(7)">Semana ›</button></div></div>
+      <div class="rva-week">${week}</div>
+      <div class="flex items-center justify-between gap-2"><p class="text-xs font-semibold text-nude-800">${base.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})}</p><button type="button" class="rounded-xl bg-rose-500 px-3 py-2 text-xs font-bold text-white" onclick="switchRenataAdminTab('encaixes')">＋ Novo encaixe</button></div>
+      <div class="flex flex-wrap gap-3 text-[10px] text-nude-700"><span>🩷 Confirmado</span><span>🟠 Por confirmar</span><span>🟢 Realizado</span><span>▧ Bloqueado</span></div>
+      <div class="rva-scroll"><div class="rva-timeline">${hourMarks}${blockHtml}${appointmentBlocks}${appts.length||blocks.length?'':'<div class="rva-empty">Nenhum atendimento neste dia</div>'}</div></div>`;
+  }
+  window.renataAgendaSelectDay=function(day){selectedDay=day;const f=document.getElementById('adminFilterDate');if(f)f.value=day;render();};
+  window.renataAgendaMove=function(delta){const d=fromISO(selectedDay);d.setDate(d.getDate()+delta);selectedDay=iso(d);const f=document.getElementById('adminFilterDate');if(f)f.value=selectedDay;render();};
+  window.renataAgendaToday=function(){selectedDay=iso(new Date());const f=document.getElementById('adminFilterDate');if(f)f.value=selectedDay;render();};
+  window.renataAgendaOpen=openSheet;
+  const oldRender=window.renderAdmin;
+  if(typeof oldRender==='function')window.renderAdmin=function(){oldRender.apply(this,arguments);render();};
+  document.addEventListener('DOMContentLoaded',()=>{const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);});
+  if(document.readyState!=='loading'){const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);}
+})();
