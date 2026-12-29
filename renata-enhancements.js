@@ -344,3 +344,43 @@
   document.addEventListener('DOMContentLoaded',()=>{const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);});
   if(document.readyState!=='loading'){const sheet=document.createElement('div');sheet.id='renataAppointmentSheet';sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.classList.remove('open');});document.body.appendChild(sheet);}
 })();
+
+
+// Filtro por tópicos no formulário de encaixe: usa os mesmos grupos já definidos no site.
+(function(){
+  if(window.__renataManualTopicFilter)return;
+  window.__renataManualTopicFilter=true;
+  const normalize=s=>String(s||'').trim().toLocaleLowerCase('pt-BR');
+  function categoryFor(service){
+    if(typeof bookingCategories==='undefined'||!Array.isArray(bookingCategories))return 'outros';
+    const found=bookingCategories.find(c=>{try{return c.match(service);}catch(_){return false;}});
+    return found?.id||'outros';
+  }
+  function install(){
+    const primary=document.getElementById('manualService'),extra=document.getElementById('manualAdditionalService');
+    if(!primary||!extra||document.getElementById('manualTopicFilter'))return;
+    const label=document.createElement('label');label.className='block text-[11px] font-semibold text-nude-800';label.htmlFor='manualTopicFilter';label.textContent='Tópico do procedimento';
+    const select=document.createElement('select');select.id='manualTopicFilter';select.className='w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5 text-xs';
+    const cats=(typeof bookingCategories!=='undefined'?bookingCategories:[]).map(c=>({id:c.id,name:c.name,icon:c.icon}));
+    cats.push({id:'outros',name:'Outros',icon:'🌷'});
+    select.innerHTML='<option value="todos">Todos os tópicos</option>'+cats.map(c=>'<option value="'+c.id+'">'+c.icon+' '+escapeHtml(c.name)+'</option>').join('');
+    primary.parentElement.insertBefore(select,primary);
+    const apply=()=>{
+      const chosen=select.value,services=Array.isArray(state.services)?state.services:[];
+      const current=primary.value,additionalCurrent=extra.value;
+      const filtered=services.filter(s=>chosen==='todos'||categoryFor(s)===chosen);
+      primary.innerHTML='<option value="">Selecione um procedimento</option>'+filtered.map(s=>'<option value="'+String(s.id).replace(/"/g,'&quot;')+'">'+escapeHtml(s.name)+' — '+formatMoney(s.price)+' ('+(Number(s.duration)||60)+' min)</option>').join('');
+      if(filtered.some(s=>String(s.id)===String(current)))primary.value=current;
+      const extras=services.filter(s=>String(s.id)!==String(primary.value)&&(chosen==='todos'||categoryFor(s)===chosen));
+      extra.innerHTML='<option value="">Nenhum adicional</option>'+extras.map(s=>'<option value="'+String(s.id).replace(/"/g,'&quot;')+'">'+escapeHtml(s.name)+' — '+formatMoney(s.price)+' ('+(Number(s.duration)||60)+' min)</option>').join('');
+      if(extras.some(s=>String(s.id)===String(additionalCurrent)))extra.value=additionalCurrent;
+    };
+    select.addEventListener('change',apply);
+    primary.addEventListener('change',()=>{const old=extra.value;apply();if([...extra.options].some(o=>o.value===old))extra.value=old;});
+    select.dataset.ready='1';
+    apply();
+  }
+  const oldRender=window.renderAdmin;
+  if(typeof oldRender==='function')window.renderAdmin=function(){oldRender.apply(this,arguments);install();};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+})();
