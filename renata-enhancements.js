@@ -385,3 +385,31 @@
   if(typeof oldRender==='function')window.renderAdmin=function(){oldRender.apply(this,arguments);install();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
+
+
+// Garante a atualização da agenda visual também quando a navegação interna troca de aba.
+(function(){
+  if(window.__renataAgendaNavigationBridge)return;
+  window.__renataAgendaNavigationBridge=true;
+  const originalSwitch=window.switchRenataAdminTab;
+  if(typeof originalSwitch==='function'){
+    window.switchRenataAdminTab=function(tab,refresh){
+      const result=originalSwitch.apply(this,arguments);
+      if(tab==='agenda'&&typeof window.renataAgendaSelectDay==='function'){
+        const filter=document.getElementById('adminFilterDate');
+        const current=filter&&filter.value;
+        if(current)window.renataAgendaSelectDay(current);
+        else if(typeof window.renataAgendaToday==='function')window.renataAgendaToday();
+      }
+      return result;
+    };
+  }
+  const showAgenda=()=>{
+    if(typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn&&document.getElementById('renataTabAgenda')&&typeof window.renataAgendaToday==='function'){
+      const panel=document.getElementById('renataTabAgenda');
+      if(panel.classList.contains('active'))window.renataAgendaToday();
+    }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showAgenda);
+  else showAgenda();
+})();
