@@ -413,3 +413,26 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showAgenda);
   else showAgenda();
 })();
+
+
+// Correção de navegação: a lista antiga fica exclusivamente na aba Agendamentos.
+(function(){
+  if(window.__renataAgendaKeepListOut)return;
+  window.__renataAgendaKeepListOut=true;
+  const original=window.switchRenataAdminTab;
+  if(typeof original!=='function')return;
+  window.switchRenataAdminTab=function(tab,refresh){
+    const result=original.apply(this,arguments);
+    const oldCard=document.getElementById('adminAppointmentsList')?.closest('.bg-white');
+    const appointmentsPanel=document.getElementById('renataTabAgendamentos');
+    if(oldCard&&appointmentsPanel&&tab!=='agendamentos'&&oldCard.parentElement!==appointmentsPanel){
+      appointmentsPanel.appendChild(oldCard);
+    }
+    if(tab==='agenda'&&typeof window.renataAgendaToday==='function'){
+      const date=document.getElementById('adminFilterDate')?.value;
+      if(date)window.renataAgendaSelectDay(date);
+      else window.renataAgendaToday();
+    }
+    return result;
+  };
+})();
