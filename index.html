@@ -3286,10 +3286,6 @@ window.renataReopenCompleted=function(id){
  new MutationObserver(hideOld).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-</body>
-</html>
-
-
 <!-- AJUSTE FINAL ENCAIXE: horário editável, disponibilidade consistente e painel organizado. -->
 <style id="renata-encaixe-final-fix">
 #renataEncaixeModal .rem-content>.bg-white>.space-y-2{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px!important;align-items:end}
@@ -3342,7 +3338,7 @@ window.renataReopenCompleted=function(id){
   const safeAdd=function(){
    const date=document.getElementById('manualDate')?.value||'',time=document.getElementById('manualTime')?.value||'';
    const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null;
-   if(!service||!date||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)){showToast('Escolha uma data, procedimento e horário válido.');return;}
+   if(!service||!date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){showToast('Escolha uma data, procedimento e horário válido.');return;}
    const start=timeToMinutes(time),end=start+(Number(service.duration)||60);
    const conflict=(state.appointments||[]).some(a=>a.date===date&&!['rejected','cancelled'].includes(a.status)&&start<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||
     (state.manualBlocks||[]).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
@@ -3354,3 +3350,8 @@ window.renataReopenCompleted=function(id){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render);else render();
 })();
 </script>
+
+</body>
+</html>
+
+
