@@ -2724,3 +2724,104 @@ window.addEventListener('DOMContentLoaded', async () => {
 </script>
 </body>
 </html>
+
+// Ajustes de acessibilidade e ações rápidas do painel Renata
+(function(){
+  if(window.__renataAccessibilityActionsV2)return;
+  window.__renataAccessibilityActionsV2=true;
+  const style=document.createElement('style');
+  style.id='renata-accessibility-actions-v2';
+  style.textContent=`
+    #adminPanelContent{font-size:16px}
+    #adminPanelContent p,#adminPanelContent label,#adminPanelContent input,#adminPanelContent select,#adminPanelContent textarea,#adminPanelContent button{font-size: max(14px,1em)}
+    #adminPanelContent .text-\\[10px\\],#adminPanelContent .text-\\[11px\\],#adminPanelContent .text-\\[12px\\]{font-size:14px!important;line-height:1.45}
+    #adminPanelContent .text-xs{font-size:14px!important;line-height:1.45}
+    #adminPanelContent .text-sm{font-size:15px!important}
+    #renataVisualAgenda .rva-day{padding:10px 3px;font-size:13px}
+    #renataVisualAgenda .rva-day strong{font-size:18px}
+    #renataVisualAgenda .rva-hour{font-size:13px;width:46px;left:-51px}
+    #renataVisualAgenda .rva-appt{font-size:13px;line-height:1.4;padding:7px 9px}
+    #renataVisualAgenda .rva-appt .rva-time{font-size:12px}
+    #renataVisualAgenda .rva-timeline{margin-left:55px}
+    #renataAppointmentSheet{align-items:flex-start!important;padding-top:max(18px,5vh)!important}
+    #renataAppointmentSheet .rva-sheet{max-height:88vh;font-size:15px}
+    #renataAppointmentSheet .rva-sheet button{font-size:14px;min-height:42px}
+    #manualTimePicker .time-option{font-size:15px!important;min-height:44px!important}
+    #manualTimePicker .time-group-title{font-size:14px!important}
+    #renataQuickFab{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:9998}
+    #renataQuickFab .rq-main{width:60px;height:60px;border:0;border-radius:50%;background:#b76e79;color:white;font-size:30px;box-shadow:0 8px 24px #704b4b55}
+    #renataQuickFab .rq-menu{position:absolute;right:0;bottom:72px;width:220px;padding:9px;border:1px solid #eadcda;border-radius:18px;background:#fffaf7;box-shadow:0 12px 35px #46363833;display:none;gap:7px}
+    #renataQuickFab.open .rq-menu{display:grid}
+    #renataQuickFab .rq-menu button{padding:12px;text-align:left;border-radius:11px;background:white;border:1px solid #eadcda;color:#704b4b;font-size:14px;font-weight:700}
+    #clientInitialFilter{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+    #clientInitialFilter button{min-width:34px;min-height:36px;padding:5px 8px;border:1px solid #eadcda;border-radius:9px;background:#fff;color:#704b4b;font-weight:700}
+    #clientInitialFilter button.active{background:#b76e79;color:#fff;border-color:#b76e79}
+    .client-profile-edit{padding:8px 12px;border-radius:10px;background:#fdf1f1;color:#874b55;font-size:14px;font-weight:700}
+  `;
+  document.head.appendChild(style);
+
+  function installFab(){
+    if(document.getElementById('renataQuickFab'))return;
+    const fab=document.createElement('div');fab.id='renataQuickFab';
+    fab.innerHTML='<div class="rq-menu"><button type="button" data-go="encaixes">＋ Novo agendamento / encaixe</button><button type="button" data-go="bloqueios">🔒 Novo bloqueio</button><button type="button" data-go="historico">👤 Clientes e histórico</button><button type="button" data-go="agenda">▦ Voltar para agenda</button></div><button type="button" class="rq-main" aria-label="Abrir ações rápidas" aria-expanded="false">＋</button>';
+    document.body.appendChild(fab);
+    const main=fab.querySelector('.rq-main');
+    main.addEventListener('click',()=>{const open=fab.classList.toggle('open');main.setAttribute('aria-expanded',String(open));main.textContent=open?'×':'＋';});
+    fab.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(typeof switchRenataAdminTab==='function')switchRenataAdminTab(b.dataset.go);fab.classList.remove('open');main.textContent='＋';main.setAttribute('aria-expanded','false');}));
+  }
+  function installClientInitials(){
+    const box=document.getElementById('clientHistoryList');if(!box)return;
+    let filter=document.getElementById('clientInitialFilter');
+    if(!filter){filter=document.createElement('div');filter.id='clientInitialFilter';box.parentElement.insertBefore(filter,box);}
+    const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    filter.innerHTML='<button type="button" data-letter="*">Todas</button>'+letters.map(l=>'<button type="button" data-letter="'+l+'">'+l+'</button>').join('');
+    if(!filter.dataset.bound){
+      filter.dataset.bound='1';
+      filter.addEventListener('click',e=>{
+        const b=e.target.closest('button[data-letter]');if(!b)return;
+        filter.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+        const letter=b.dataset.letter;
+        box.querySelectorAll('article').forEach(card=>{const name=card.querySelector('h4')?.textContent?.trim()||'';card.style.display=letter==='*'||name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().startsWith(letter)?'':'none';});
+      });
+    }
+    const active=filter.querySelector('button.active')||filter.querySelector('[data-letter="*"]');active?.classList.add('active');
+    box.querySelectorAll('article').forEach(card=>{
+      if(card.querySelector('.client-profile-edit'))return;
+      const name=card.querySelector('h4')?.textContent?.trim()||'';
+      const button=document.createElement('button');button.type='button';button.className='client-profile-edit';button.textContent='Editar dados da cliente';
+      button.addEventListener('click',()=>editClientProfile(name));
+      card.appendChild(button);
+    });
+  }
+  window.editClientProfile=function(originalName){
+    const name=prompt('Nome completo da cliente:',originalName);if(name===null)return;
+    const match=(state.appointments||[]).find(a=>String(a.name||'').trim().toLocaleLowerCase('pt-BR')===String(originalName).trim().toLocaleLowerCase('pt-BR'))||
+      (state.clientHistory||[]).find(h=>String(h.name||'').trim().toLocaleLowerCase('pt-BR')===String(originalName).trim().toLocaleLowerCase('pt-BR'));
+    const oldPhone=match?.phone||'';
+    const phone=prompt('WhatsApp da cliente:',oldPhone);if(phone===null)return;
+    const clean=name.trim();if(!clean){showToast('Informe o nome da cliente.');return;}
+    ['appointments','clientHistory','clients'].forEach(key=>{
+      if(!Array.isArray(state[key]))return;
+      state[key].forEach(c=>{if(String(c.name||'').trim().toLocaleLowerCase('pt-BR')===String(originalName).trim().toLocaleLowerCase('pt-BR')){c.name=clean;c.phone=phone.trim();}});
+    });
+    saveState();renderAdmin();showToast('Dados da cliente atualizados em seus registros.');
+  };
+  const originalHistory=window.renderClientHistory;
+  if(typeof originalHistory==='function'&&!originalHistory.__initialFilterV2){
+    const wrapped=function(){const result=originalHistory.apply(this,arguments);installClientInitials();return result;};
+    wrapped.__initialFilterV2=true;window.renderClientHistory=wrapped;
+  }
+  const originalAdmin=window.renderAdmin;
+  if(typeof originalAdmin==='function'&&!originalAdmin.__quickFabV2){
+    const wrapped=function(){const result=originalAdmin.apply(this,arguments);installFab();installClientInitials();return result;};
+    wrapped.__quickFabV2=true;window.renderAdmin=wrapped;
+  }
+  const oldComplete=window.completeAppointment;
+  if(typeof oldComplete==='function')window.completeAppointment=async function(id){await oldComplete(id);document.getElementById('renataAppointmentSheet')?.classList.remove('open');};
+  document.addEventListener('click',e=>{
+    const appt=e.target.closest?.('#renataVisualAgenda .rva-appt');
+    if(appt)e.stopPropagation();
+  },true);
+  document.addEventListener('DOMContentLoaded',()=>{if(typeof isAdminLoggedIn==='undefined'||isAdminLoggedIn)installFab();});
+  if(document.readyState!=='loading'&&(typeof isAdminLoggedIn==='undefined'||isAdminLoggedIn))installFab();
+})();
