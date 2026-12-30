@@ -3033,13 +3033,14 @@ window.renataReopenCompleted=function(id){
     const clients=Array.isArray(state.clients)?state.clients:[];
     let client=clients.find(function(c){return clientKey(c)===oldKey;});
     if(!client){client={id:'client_'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString()};clients.push(client);state.clients=clients;}
-    client.name=newName;client.phone=newPhone;client.notes=notes||client.notes||'';
+    clients.forEach(function(c){if(clientKey(c)===oldKey){c.name=newName;c.phone=newPhone;if(notes!==undefined)c.notes=notes;}});
+    if(notes!==undefined)client.notes=notes;
     [state.appointments||[],state.clientHistory||[]].forEach(function(rows){
       rows.forEach(function(r){if(clientKey(r)===oldKey){r.name=newName;r.phone=newPhone;}});
     });
-    const seen=new Set();
+    const newKey=clientKey(client),seen=new Set();
     state.clients=clients.filter(function(c){
-      const k=clientKey(c);if(k!==oldKey)return true;
+      const k=clientKey(c);if(k!==newKey)return true;
       if(seen.has(k)){if(!client.notes&&c.notes)client.notes=c.notes;return false;}
       seen.add(k);return true;
     });
@@ -3071,7 +3072,7 @@ window.renataReopenCompleted=function(id){
       const start=timeToMinutes(time),end=start+duration;
       const conflict=(state.appointments||[]).some(function(b){return String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(b.status)&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time);})||(state.manualBlocks||[]).some(function(b){return b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start);});
       if(conflict&&status!=='rejected'){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
-      updateIdentity(a.name||'',a.phone||'',name,raw?formatBrazilPhoneInput(raw):'', '');
+      updateIdentity(a.name||'',a.phone||'',name,raw?formatBrazilPhoneInput(raw):'', undefined);
       a.name=name;a.phone=raw?formatBrazilPhoneInput(raw):'';a.date=date;a.time=time;a.duration=duration;a.endTime=minutesToTime(end);a.service=service;a.price=Math.round(price*100)/100;a.note=note;
       const matched=(state.services||[]).find(function(s){return norm(s.name)===norm(service);});
       if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];}
@@ -3116,7 +3117,7 @@ window.renataReopenCompleted=function(id){
       alpha.innerHTML=letters.map(function(l){return '<button type="button" data-initial="'+l+'" class="'+((window.renataClientInitial||'TODAS')===l?'active':'')+'">'+(l==='TODAS'?'Todas':l)+'</button>';}).join('');
       alpha.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){window.renataClientInitial=b.dataset.initial;renderClientHistory();});});
     }
-    const list=[...groups.values()].filter(function(g){const text=norm(g.name+' '+g.phone);return (!term||text.includes(term)||digits(g.phone).includes(termDigits))&&((window.renataClientInitial||'TODAS')==='TODAS'||norm(g.name).charAt(0)===norm(window.renataClientInitial));}).sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR');});
+    const list=[...groups.values()].filter(function(g){const text=norm(g.name+' '+g.phone);return (!term||text.includes(term)||(!!termDigits&&digits(g.phone).includes(termDigits)))&&((window.renataClientInitial||'TODAS')==='TODAS'||norm(g.name).charAt(0)===norm(window.renataClientInitial));}).sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR');});
     box.innerHTML=list.length?list.map(function(g){
       const appts=g.appointments.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''));});
       const hist=g.history.slice().sort(function(a,b){return String(b.realizedDate||b.completedAt||'').localeCompare(String(a.realizedDate||a.completedAt||''));});
