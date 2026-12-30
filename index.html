@@ -2558,7 +2558,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         <button type="button" ${whatsapp?`onclick="window.renataAgendaMessage('${String(a.id).replace(/'/g,'')}','reminder')"`:'disabled'}>Enviar lembrete</button>
         <button type="button" ${whatsapp?`onclick="window.renataAgendaMessage('${String(a.id).replace(/'/g,'')}','custom')"`:'disabled'}>Mensagem pré-definida</button>
         <button type="button" onclick="editAppointment('${String(a.id).replace(/'/g,'' )}');document.getElementById('renataAppointmentSheet').classList.remove('open')">✎ Editar</button>
-        ${a.status!=='completed'&&a.status!=='rejected'&&a.status!=='cancelled'?`<button type="button" class="rva-primary" onclick="completeAppointment('${String(a.id).replace(/'/g,'')}')">✓ Marcar como realizado</button>`:''}
+        ${a.status==='completed'?`<button type="button" onclick="window.renataReopenCompleted('${String(a.id).replace(/'/g,'')}')">↶ Corrigir status: reabrir atendimento</button>`:a.status!=='rejected'&&a.status!=='cancelled'?`<button type="button" class="rva-primary" onclick="completeAppointment('${String(a.id).replace(/'/g,'')}')">✓ Marcar como realizado</button>`:''}
         <button type="button" onclick="if(confirm('Deseja cancelar este agendamento?')){removeAppointment('${String(a.id).replace(/'/g,'')}');document.getElementById('renataAppointmentSheet').classList.remove('open')}">Excluir / cancelar</button>
       </div>
       <div class="mt-3 rounded-xl border border-nude-200 p-3"><p class="text-xs font-bold text-nude-900 mb-2">Adicionar cobrança</p><p class="text-xs text-nude-700 mb-2">Saldo pendente: <b>${money(balance)}</b></p><div class="flex gap-2"><input id="rvaChargeAmount" type="number" min="0.01" max="${balance.toFixed(2)}" step="0.01" placeholder="Valor recebido (R$)" class="min-w-0 flex-1 rounded-xl border border-nude-200 bg-white px-3 py-2 text-xs"><button type="button" class="rva-primary" onclick="window.renataAgendaCharge('${String(a.id).replace(/'/g,'')}')">Registrar</button></div></div>
@@ -2846,6 +2846,21 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   showToast("Cadastro atualizado. Os agendamentos e o histórico vinculados foram sincronizados.");
  };
 })();
+</script>
+
+// Permite corrigir uma conclusão lançada por engano sem apagar pagamentos registrados.
+<script id="renata-correct-completed-status">
+window.renataReopenCompleted=function(id){
+ const appt=(state.appointments||[]).find(a=>String(a.id)===String(id));
+ if(!appt||appt.status!=="completed")return;
+ if(!confirm("Reabrir este atendimento como confirmado? Os pagamentos registrados serão preservados e o valor de atendimento realizado deixará de ser contado como receita automática."))return;
+ appt.status="confirmed";
+ delete appt.completedAt;delete appt.concluido_em;delete appt.realizedDate;
+ state.clientHistory=(state.clientHistory||[]).filter(h=>String(h.appointmentId)!==String(id));
+ saveState();renderAdmin();renderClientHistory();renderTimes();
+ document.getElementById("renataAppointmentSheet")?.classList.remove("open");
+ showToast("Status corrigido para confirmado. Pagamentos preservados.");
+};
 </script>
 </body>
 </html>
