@@ -3288,3 +3288,69 @@ window.renataReopenCompleted=function(id){
 </script>
 </body>
 </html>
+
+
+<!-- AJUSTE FINAL ENCAIXE: horário editável, disponibilidade consistente e painel organizado. -->
+<style id="renata-encaixe-final-fix">
+#renataEncaixeModal .rem-content>.bg-white>.space-y-2{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px!important;align-items:end}
+#renataEncaixeModal .rem-content>.bg-white>.space-y-2>*{min-width:0}
+#renataEncaixeModal #manualTime{display:block!important;visibility:visible!important;position:static!important;width:100%;height:48px!important;min-height:48px;padding:10px 12px;border:1px solid #e8dcd9;border-radius:12px;background:#fff;color:#463638;font-size:15px}
+#renataEncaixeModal #manualTimePicker{grid-column:1/-1;max-height:none!important;overflow:visible!important}
+#renataEncaixeModal #manualTimePicker .time-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#renataEncaixeModal #manualTimePicker .time-group{min-width:0;padding:12px}
+#renataEncaixeModal #manualTimePicker .time-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#renataEncaixeModal #manualTimePicker .time-option{min-height:40px!important;padding:7px 2px;font-size:13px!important}
+#renataEncaixeModal .rem-picked{grid-column:1/-1}
+#renataEncaixeModal .rem-content button[onclick="addManualBooking()"]{grid-column:1/-1}
+@media(max-width:620px){
+ #renataEncaixeModal .rem-content>.bg-white>.space-y-2{grid-template-columns:1fr!important;gap:11px!important}
+ #renataEncaixeModal #manualTimePicker .time-groups{grid-template-columns:1fr}
+ #renataEncaixeModal #manualTimePicker .time-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+</style>
+<script id="renata-encaixe-final-fix-js">
+(function(){
+ if(window.__renataEncaixeFinalFix)return;window.__renataEncaixeFinalFix=true;
+ function render(){
+  const box=document.getElementById('manualTimePicker'),date=document.getElementById('manualDate'),time=document.getElementById('manualTime');
+  if(!box||!date||!time)return;
+  const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null;
+  const day=date.value;
+  if(!day||!service){box.innerHTML='<p class="rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm text-nude-700">Escolha a data e o procedimento. Os horários livres aparecerão aqui.</p>';return;}
+  const duration=Math.max(1,Number(service.duration)||60);
+  const bookings=(state.appointments||[]).filter(a=>a.date===day&&!['rejected','cancelled'].includes(a.status));
+  const blocks=(state.manualBlocks||[]).filter(b=>b.date===day);
+  const now=new Date(),slots=[];
+  for(let start=480;start+duration<=1140;start+=30){
+   const end=start+duration;
+   const collision=bookings.some(a=>{const bs=timeToMinutes(a.time),be=bs+(Number(a.duration)||60);return start<be&&end>bs;})||
+    blocks.some(b=>start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+   const past=day===localTodayISO()&&start<=now.getHours()*60+now.getMinutes();
+   slots.push({time:minutesToTime(start),free:!collision&&!past,selected:time.value===minutesToTime(start)});
+  }
+  const groups=[{title:'Manhã',items:slots.filter(x=>timeToMinutes(x.time)<720)},{title:'Tarde',items:slots.filter(x=>timeToMinutes(x.time)>=720&&timeToMinutes(x.time)<1080)},{title:'Fim do dia',items:slots.filter(x=>timeToMinutes(x.time)>=1080)}];
+  box.innerHTML=groups.map(g=>'<section class="time-group"><h4 class="time-group-title">'+g.title+'</h4><div class="time-grid">'+g.items.map(x=>'<button type="button" '+(!x.free?'disabled':'')+' class="time-option '+(x.selected?'is-selected':'')+'" '+(x.free?'data-manual-time="'+x.time+'"':'')+' aria-pressed="'+(x.selected?'true':'false')+'" title="'+(x.free?'Selecionar '+x.time:'Indisponível: conflito ou horário passado')+'">'+x.time+'</button>').join('')+'</div></section>').join('')+'<p class="col-span-full text-xs text-nude-700">Toque em um horário livre ou digite outro horário no campo acima. Horários ocupados ficam bloqueados; o sistema confere novamente antes de salvar.</p>';
+  box.querySelectorAll('[data-manual-time]').forEach(btn=>btn.addEventListener('click',()=>{time.value=btn.dataset.manualTime;render();document.dispatchEvent(new Event('renata:timechange'));}));
+  const picked=document.getElementById('remPicked');
+  if(picked){const label=day.split('-').reverse().join('/');picked.innerHTML='<span>Horário escolhido</span><strong>'+(time.value||'Não selecionado')+'</strong><span>'+label+'</span>';}
+ }
+ window.renderManualTimes=render;
+ document.addEventListener('change',e=>{if(e.target&&['manualDate','manualService','manualAdditionalService','manualTime'].includes(e.target.id))render();});
+ document.addEventListener('renata:timechange',render);
+ const oldAdd=window.addManualBooking;
+ if(typeof oldAdd==='function'&&!oldAdd.__timeFix){
+  const safeAdd=function(){
+   const date=document.getElementById('manualDate')?.value||'',time=document.getElementById('manualTime')?.value||'';
+   const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null;
+   if(!service||!date||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)){showToast('Escolha uma data, procedimento e horário válido.');return;}
+   const start=timeToMinutes(time),end=start+(Number(service.duration)||60);
+   const conflict=(state.appointments||[]).some(a=>a.date===date&&!['rejected','cancelled'].includes(a.status)&&start<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||
+    (state.manualBlocks||[]).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+   if(conflict){showToast('Esse horário acabou de ficar ocupado. Escolha outro horário livre.');render();return;}
+   return oldAdd.apply(this,arguments);
+  };
+  safeAdd.__timeFix=true;window.addManualBooking=safeAdd;
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render);else render();
+})();
+</script>
