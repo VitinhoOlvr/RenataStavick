@@ -3278,7 +3278,7 @@ window.renataReopenCompleted=function(id){
  document.addEventListener('click',e=>{if(e.target&&e.target.matches('[data-manual-time]'))setTimeout(refreshPicked,0);});
  const originalAdd=window.addManualBooking;
  if(typeof originalAdd==='function'&&!originalAdd.__encaixeV4){
-  const wrapped=function(){const before=(window.state&&Array.isArray(state.appointments))?state.appointments.length:0;const result=originalAdd.apply(this,arguments);const after=(window.state&&Array.isArray(state.appointments))?state.appointments.length:before;if(after>before)close();return result;};
+  const wrapped=function(){const before=(typeof state!=='undefined'&&Array.isArray(state.appointments))?state.appointments.length:0;const result=originalAdd.apply(this,arguments);const after=(typeof state!=='undefined'&&Array.isArray(state.appointments))?state.appointments.length:before;if(after>before)close();return result;};
   wrapped.__encaixeV4=true;window.addManualBooking=wrapped;
  }
  const hideOld=()=>{document.querySelectorAll('#renataAdminTabs [data-admin-tab="encaixes"]').forEach(el=>{el.style.display='none';el.setAttribute('aria-hidden','true');});};
