@@ -2742,8 +2742,8 @@ window.addEventListener('DOMContentLoaded', async () => {
 let renataClientInitial='TODAS';
 function editKnownClient(key){
  const rows=Array.isArray(state.clientHistory)?state.clientHistory:[];
- const client=(state.clients||[]).find(c=>(String(c.phone||'').replace(/\\D/g,'')||String(c.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
- const hist=rows.find(h=>(String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
+ const client=(state.clients||[]).find(c=>(String(c.phone||'').replace(/\D/g,'')||String(c.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
+ const hist=rows.find(h=>(String(h.phone||'').replace(/\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
  if(!client&&!hist)return;
  const name=prompt('Nome completo da cliente:',client?.name||hist?.name||'');if(name===null)return;
  const phone=prompt('WhatsApp da cliente:',client?.phone||hist?.phone||'');if(phone===null)return;
@@ -2751,8 +2751,8 @@ function editKnownClient(key){
  const formatted=phone.trim()?formatBrazilPhoneInput(phone):'';
  state.clients=Array.isArray(state.clients)?state.clients:[];
  if(client){client.name=clean;client.phone=formatted;}else state.clients.push({id:'client_'+Math.random().toString(36).slice(2,10),name:clean,phone:formatted,createdAt:new Date().toISOString()});
- rows.forEach(h=>{if((String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key){h.name=clean;h.phone=formatted;}});
- (state.appointments||[]).forEach(a=>{if((String(a.phone||'').replace(/\\D/g,'')||String(a.name||'').trim().toLocaleLowerCase('pt-BR'))===key){a.name=clean;a.phone=formatted;}});
+ rows.forEach(h=>{if((String(h.phone||'').replace(/\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key){h.name=clean;h.phone=formatted;}});
+ (state.appointments||[]).forEach(a=>{if((String(a.phone||'').replace(/\D/g,'')||String(a.name||'').trim().toLocaleLowerCase('pt-BR'))===key){a.name=clean;a.phone=formatted;}});
  saveState();renderClientHistory();renderAdmin();showToast('Cadastro da cliente atualizado e sincronizado.');
 }
 let renataHistoryObserver=null;
@@ -2763,8 +2763,8 @@ function renderClientHistory(){
  if(!alpha&&search){alpha=document.createElement('div');alpha.id='renataClientAlpha';alpha.className='renata-client-alpha';search.parentElement.insertAdjacentElement('afterend',alpha);}
  const rows=Array.isArray(state.clientHistory)?state.clientHistory:[];
  const groups=new Map();
- rows.forEach(h=>{const key=String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR');if(!groups.has(key))groups.set(key,{key,name:h.name||'Cliente',phone:h.phone||'',items:[]});groups.get(key).items.push(h);});
- const letters=['TODAS',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+ rows.forEach(h=>{const key=String(h.phone||'').replace(/\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR');if(!groups.has(key))groups.set(key,{key,name:h.name||'Cliente',phone:h.phone||'',items:[]});groups.get(key).items.push(h);});
+ (Array.isArray(state.clients)?state.clients:[]).forEach(c=>{const key=String(c.phone||'').replace(/\D/g,'')||String(c.name||'').trim().toLocaleLowerCase('pt-BR');if(!groups.has(key))groups.set(key,{key,name:c.name||'Cliente',phone:c.phone||'',items:[]});else{const g=groups.get(key);g.name=c.name||g.name;g.phone=c.phone||g.phone;}});\n const letters=['TODAS',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
  if(alpha){alpha.innerHTML=letters.map(l=>'<button type="button" class="'+(renataClientInitial===l?'active':'')+'" data-initial="'+l+'">'+(l==='TODAS'?'Todas':l)+'</button>').join('');alpha.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{renataClientInitial=b.dataset.initial;renderClientHistory();}));}
  const term=(search?.value||'').trim().toLocaleLowerCase('pt-BR');
  const clients=[...groups.values()].filter(c=>(!term||c.name.toLocaleLowerCase('pt-BR').includes(term)||c.phone.toLocaleLowerCase('pt-BR').includes(term))&&(renataClientInitial==='TODAS'||c.name.trim().charAt(0).toLocaleUpperCase('pt-BR')===renataClientInitial)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
