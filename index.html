@@ -1746,7 +1746,7 @@ function renderAdmin() {
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-nude-100 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="editAppointment('${a.id}')" class="bg-nude-100 hover:bg-nude-200 text-nude-800 px-3 py-1.5 rounded-xl font-semibold">Editar dados</button>
+              <button type="button" onclick="editAppointment('${a.id}')" class="bg-nude-100 hover:bg-nude-200 text-nude-800 px-3 py-1.5 rounded-xl font-semibold">Editar dados</button><button type="button" onclick="editAppointment('${a.id}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-3 py-1.5 rounded-xl font-bold">↗ Realocar</button>
               ${!isConfirmed && !isCompleted && !isRejected ? `<button onclick="setAppointmentStatus('${a.id}', 'confirmed')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl font-bold shadow-sm">Confirmar agendamento</button>` : ''}
               ${!isRejected && !isCompleted ? `<button onclick="setAppointmentStatus('${a.id}', 'rejected')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded-xl font-medium">Cancelar/recusar</button>` : ''}
               ${!isCompleted && !isRejected ? `<button onclick="completeAppointment('${a.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold">Marcar como realizado</button>` : ''}
@@ -2722,6 +2722,55 @@ window.addEventListener('DOMContentLoaded', async () => {
   };
 })();
 
+</script>
+<style id="renata-admin-usability-v2">
+#renataAdminTabPanels .renata-tab-panel{font-size:15px}
+#renataAdminTabPanels .renata-tab-panel p,#renataAdminTabPanels .renata-tab-panel label,#renataAdminTabPanels .renata-tab-panel input,#renataAdminTabPanels .renata-tab-panel select,#renataAdminTabPanels .renata-tab-panel button{font-size:14px}
+#renataAdminTabs .renata-tab{font-size:14px!important;padding:13px 16px!important}
+#adminAppointmentsList h5{font-size:17px!important;line-height:1.4}
+#adminAppointmentsList p{font-size:13px}
+#adminAppointmentsList button{font-size:13px;padding:9px 12px}
+#adminClientHistoryCard input{font-size:14px!important;min-height:44px}
+#manualName,#manualPhone,#manualService,#manualAdditionalService,#manualDate,#manualTime{font-size:15px!important;min-height:46px;padding:12px!important}
+#renataAdminTabs [data-admin-tab="encaixes"]{margin-left:auto}
+#renataAdminTabs>div{width:100%;align-items:center}
+.renata-client-alpha{display:flex;flex-wrap:wrap;gap:6px}
+.renata-client-alpha button{min-width:34px;min-height:36px;border:1px solid #eadfd8;border-radius:10px;background:#faf7f4;color:#69574f;font-weight:700;font-size:12px}
+.renata-client-alpha button.active{background:#e9a6b5;color:white;border-color:#e9a6b5}
+</style>
+<script id="renata-admin-usability-v2-js">
+let renataClientInitial='TODAS';
+function editKnownClient(key){
+ const rows=Array.isArray(state.clientHistory)?state.clientHistory:[];
+ const client=(state.clients||[]).find(c=>(String(c.phone||'').replace(/\\D/g,'')||String(c.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
+ const hist=rows.find(h=>(String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key);
+ if(!client&&!hist)return;
+ const name=prompt('Nome completo da cliente:',client?.name||hist?.name||'');if(name===null)return;
+ const phone=prompt('WhatsApp da cliente:',client?.phone||hist?.phone||'');if(phone===null)return;
+ const clean=name.trim();if(!clean){showToast('Informe o nome da cliente.');return;}
+ const formatted=phone.trim()?formatBrazilPhoneInput(phone):'';
+ state.clients=Array.isArray(state.clients)?state.clients:[];
+ if(client){client.name=clean;client.phone=formatted;}else state.clients.push({id:'client_'+Math.random().toString(36).slice(2,10),name:clean,phone:formatted,createdAt:new Date().toISOString()});
+ rows.forEach(h=>{if((String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR'))===key){h.name=clean;h.phone=formatted;}});
+ (state.appointments||[]).forEach(a=>{if((String(a.phone||'').replace(/\\D/g,'')||String(a.name||'').trim().toLocaleLowerCase('pt-BR'))===key){a.name=clean;a.phone=formatted;}});
+ saveState();renderClientHistory();renderAdmin();showToast('Cadastro da cliente atualizado e sincronizado.');
+}
+let renataHistoryObserver=null;
+function renderClientHistory(){
+ const box=document.getElementById('clientHistoryList');if(!box)return;
+ const search=document.getElementById('clientHistorySearch');
+ let alpha=document.getElementById('renataClientAlpha');
+ if(!alpha&&search){alpha=document.createElement('div');alpha.id='renataClientAlpha';alpha.className='renata-client-alpha';search.parentElement.insertAdjacentElement('afterend',alpha);}
+ const rows=Array.isArray(state.clientHistory)?state.clientHistory:[];
+ const groups=new Map();
+ rows.forEach(h=>{const key=String(h.phone||'').replace(/\\D/g,'')||String(h.name||'').trim().toLocaleLowerCase('pt-BR');if(!groups.has(key))groups.set(key,{key,name:h.name||'Cliente',phone:h.phone||'',items:[]});groups.get(key).items.push(h);});
+ const letters=['TODAS',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+ if(alpha){alpha.innerHTML=letters.map(l=>'<button type="button" class="'+(renataClientInitial===l?'active':'')+'" data-initial="'+l+'">'+(l==='TODAS'?'Todas':l)+'</button>').join('');alpha.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{renataClientInitial=b.dataset.initial;renderClientHistory();}));}
+ const term=(search?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const clients=[...groups.values()].filter(c=>(!term||c.name.toLocaleLowerCase('pt-BR').includes(term)||c.phone.toLocaleLowerCase('pt-BR').includes(term))&&(renataClientInitial==='TODAS'||c.name.trim().charAt(0).toLocaleUpperCase('pt-BR')===renataClientInitial)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+ box.innerHTML=clients.length?clients.map(c=>'<article class="maintenance-card space-y-2"><div class="flex items-start justify-between gap-2"><div><h4 class="font-bold text-base text-nude-900">'+escapeHtml(c.name)+'</h4><p class="text-xs text-nude-700">'+escapeHtml(c.phone||'Telefone não informado')+' • '+c.items.length+' atendimento(s)</p></div><button type="button" data-edit-client="'+encodeURIComponent(c.key)+'" class="rounded-lg bg-rose-100 px-3 py-2 text-xs font-bold text-rose-800">Editar cadastro</button></div><div class="border-t border-nude-200 pt-2 space-y-1">'+c.items.map(h=>'<div class="text-sm text-nude-800"><b>'+escapeHtml(h.service||'Procedimento')+'</b> — '+(h.realizedDate||'').split('-').reverse().join('/')+(h.returnDueAt?'<span class="text-nude-600"> • Retorno: '+h.returnDueAt.split('-').reverse().join('/')+'</span>':'')+'</div>').join('')+'</div></article>').join(''):'<p class="text-sm text-nude-700">'+(rows.length?'Nenhuma cliente encontrada para esse filtro.':'Os atendimentos concluídos aparecerão aqui automaticamente.')+'</p>';
+ box.querySelectorAll('[data-edit-client]').forEach(b=>b.addEventListener('click',()=>editKnownClient(decodeURIComponent(b.dataset.editClient))));
+}
 </script>
 </body>
 </html>
