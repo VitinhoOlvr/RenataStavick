@@ -3185,5 +3185,80 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- UX ENCAIXE: formulário em modal único, sem aba escondida nem painel perdido. -->
+<style id="renata-encaixe-modal-v3">
+  #renataEncaixeModal{position:fixed;inset:0;z-index:10030;display:none;align-items:flex-start;justify-content:center;padding:12px;background:rgba(43,32,34,.62);backdrop-filter:blur(5px);overflow-y:auto}
+  #renataEncaixeModal.open{display:flex}
+  #renataEncaixeModal .rem-shell{width:min(100%,680px);margin:auto;background:#fffaf7;border:1px solid #eadcda;border-radius:24px;box-shadow:0 24px 80px #2b202255;overflow:hidden}
+  #renataEncaixeModal .rem-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px;background:linear-gradient(135deg,#fff1f1,#fffaf7);border-bottom:1px solid #eadcda}
+  #renataEncaixeModal .rem-head h3{font:700 23px Georgia,serif;color:#463638;margin:0}
+  #renataEncaixeModal .rem-head p{font-size:13px;color:#806d6b;margin:5px 0 0}
+  #renataEncaixeModal .rem-close{flex:0 0 42px;width:42px;height:42px;border:1px solid #eadcda;border-radius:14px;background:#fff;color:#7e4049;font-size:22px}
+  #renataEncaixeModal .rem-content{padding:16px}
+  #renataEncaixeModal .rem-content>.bg-white{margin:0!important;border:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
+  #renataEncaixeModal #manualTimePicker{max-height:260px!important;overflow:auto}
+  #renataEncaixeModal #manualTimePicker .time-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #renataEncaixeModal #manualName,#renataEncaixeModal #manualPhone,#renataEncaixeModal #manualService,#renataEncaixeModal #manualAdditionalService,#renataEncaixeModal #manualDate{width:100%;min-height:50px;border-radius:13px}
+  #renataEncaixeModal #manualTime{display:none!important}
+  #renataEncaixeModal .rem-content button[onclick="addManualBooking()"]{min-height:52px;border-radius:14px;font-size:15px;font-weight:800}
+  @media(max-width:520px){#renataEncaixeModal{padding:7px}#renataEncaixeModal .rem-shell{border-radius:19px}#renataEncaixeModal .rem-head{padding:15px}#renataEncaixeModal .rem-content{padding:13px}#renataEncaixeModal #manualTimePicker .time-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<script id="renata-encaixe-modal-v3-js">
+(function(){
+  if(window.__renataEncaixeModalV3)return;window.__renataEncaixeModalV3=true;
+  let modal=null,formCard=null;
+  function ensureModal(){
+    if(modal)return modal;
+    modal=document.createElement('div');modal.id='renataEncaixeModal';modal.setAttribute('aria-hidden','true');
+    modal.innerHTML='<div class="rem-shell" role="dialog" aria-modal="true" aria-labelledby="remTitle"><div class="rem-head"><div><h3 id="remTitle">Novo encaixe</h3><p>Cadastre o atendimento em um só lugar. Os horários ocupados ficam indisponíveis automaticamente.</p></div><button type="button" class="rem-close" aria-label="Fechar">×</button></div><div class="rem-content" id="remContent"></div></div>';
+    modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+    modal.querySelector('.rem-close').addEventListener('click',closeModal);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))closeModal();});
+    document.body.appendChild(modal);return modal;
+  }
+  function getForm(){
+    const name=document.getElementById('manualName');if(!name)return null;
+    formCard=name.closest('.bg-white');return formCard;
+  }
+  function openModal(){
+    const root=ensureModal(),card=getForm();if(!card)return;
+    const content=root.querySelector('#remContent');
+    if(card.parentElement!==content)content.appendChild(card);
+    root.classList.add('open');root.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
+    if(typeof window.renderManualTimes==='function')window.renderManualTimes();
+    setTimeout(()=>document.getElementById('manualName')?.focus(),100);
+  }
+  function closeModal(){
+    if(!modal)return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';
+    if(typeof window.renderAdmin==='function')window.renderAdmin();
+  }
+  window.openRenataEncaixe=openModal;window.closeRenataEncaixe=closeModal;
+  const originalSwitch=window.switchRenataAdminTab;
+  if(typeof originalSwitch==='function'){
+    window.switchRenataAdminTab=function(tab,refresh){
+      if(tab==='encaixes'){
+        const result=originalSwitch.call(this,'agenda',refresh);
+        openModal();return result;
+      }
+      return originalSwitch.apply(this,arguments);
+    };
+  }
+  // A aba antiga deixa de ser uma etapa de navegação; o cadastro abre apenas quando solicitado.
+  document.addEventListener('DOMContentLoaded',()=>{
+    const tab=document.querySelector('#renataAdminTabs [data-admin-tab="encaixes"]');
+    if(tab){tab.style.display='none';tab.setAttribute('aria-hidden','true');}
+  });
+  const observer=new MutationObserver(()=>{
+    const tab=document.querySelector('#renataAdminTabs [data-admin-tab="encaixes"]');
+    if(tab){tab.style.display='none';tab.setAttribute('aria-hidden','true');}
+  });
+  if(document.documentElement)observer.observe(document.documentElement,{childList:true,subtree:true});
+  // Após o formulário ser movido pelo organizador das abas, mantê-lo pronto para o modal.
+  const boot=()=>{getForm();const tab=document.querySelector('#renataAdminTabs [data-admin-tab="encaixes"]');if(tab)tab.style.display='none';};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>
+
 </body>
 </html>
