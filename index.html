@@ -3351,6 +3351,126 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- CORREÇÃO DEFINITIVA DO PAINEL DE ENCAIXE -->
+<style id="renata-encaixe-organized-final">
+#renataEncaixeModal .rem-content>.bg-white>.space-y-2{
+ display:flex!important;flex-direction:column!important;gap:12px!important;align-items:stretch!important
+}
+#renataEncaixeModal .rem-content>.bg-white>.space-y-2>*{width:100%;min-width:0;margin:0!important}
+#renataEncaixeModal #manualName,#renataEncaixeModal #manualPhone,
+#renataEncaixeModal #manualService,#renataEncaixeModal #manualAdditionalService,
+#renataEncaixeModal #manualDate,#renataEncaixeModal #manualTime{
+ display:block!important;visibility:visible!important;width:100%!important;min-height:46px!important;
+ border:1px solid #e8dcd9!important;border-radius:12px!important;background:#fff!important;
+ color:#463638!important;padding:10px 12px!important;font-size:14px!important
+}
+#renataEncaixeModal #manualDateTimeRow{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}
+#renataEncaixeModal #manualTimePicker{display:block!important;width:100%!important;margin:0!important}
+#renataEncaixeModal #manualTimePicker .time-groups{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+#renataEncaixeModal #manualTimePicker .time-group{min-width:0;padding:11px!important;border:1px solid #eee2df;border-radius:13px;background:#fff}
+#renataEncaixeModal #manualTimePicker .time-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+#renataEncaixeModal #manualTimePicker .time-option{min-height:39px!important;padding:7px 2px!important;font-size:12px!important}
+#renataEncaixeModal .rem-picked{width:100%;margin:0!important}
+#renataEncaixeModal .rem-content button[onclick="addManualBooking()"]{width:100%;margin-top:3px!important}
+@media(max-width:620px){
+ #renataEncaixeModal .rem-content{padding:13px!important}
+ #renataEncaixeModal #manualTimePicker .time-groups{grid-template-columns:1fr!important}
+ #renataEncaixeModal #manualTimePicker .time-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+</style>
+<script id="renata-encaixe-organized-final-js">
+(function(){
+ if(window.__renataEncaixeOrganizedFinal)return;
+ window.__renataEncaixeOrganizedFinal=true;
+ function minutes(v){
+  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(v||'')))return NaN;
+  var p=v.split(':').map(Number);return p[0]*60+p[1];
+ }
+ function collision(day,start,end,exclude){
+  return (Array.isArray(state.appointments)?state.appointments:[]).some(function(a){
+   if(String(a.id)===String(exclude||'' )||a.date!==day||['rejected','cancelled'].includes(a.status))return false;
+   var s=minutes(a.time),e=s+(Number(a.duration)||60);
+   return Number.isFinite(s)&&start<e&&end>s;
+  })||(Array.isArray(state.manualBlocks)?state.manualBlocks:[]).some(function(b){
+   if(b.date!==day)return false;
+   var s=minutes(b.start),e=minutes(b.end);
+   return Number.isFinite(s)&&Number.isFinite(e)&&start<e&&end>s;
+  });
+ }
+ function normalize(){
+  var time=document.getElementById('manualTime'),date=document.getElementById('manualDate'),row=null;
+  if(!time||!date)return;
+  time.type='time';time.classList.remove('hidden');time.removeAttribute('aria-hidden');
+  time.step='900';time.style.display='block';time.style.visibility='visible';
+  row=date.parentElement;
+  if(row&&row.classList.contains('grid')&&!row.id)row.id='manualDateTimeRow';
+  date.min=typeof localTodayISO==='function'?localTodayISO():'';
+  time.setAttribute('aria-label','Horário do encaixe');
+ }
+ function render(){
+  normalize();
+  var box=document.getElementById('manualTimePicker'),date=document.getElementById('manualDate'),time=document.getElementById('manualTime');
+  if(!box||!date||!time)return;
+  var service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null;
+  var day=date.value,duration=Math.max(1,Number(service&&service.duration)||60),now=new Date(),items=[];
+  if(!day||!service){
+   box.innerHTML='<p class="rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm text-nude-700">Escolha a data e o procedimento para ver os horários disponíveis. Você também pode ajustar o horário no campo acima.</p>';
+   return;
+  }
+  for(var start=480;start+duration<=1140;start+=30){
+   var end=start+duration, past=day===localTodayISO()&&start<=now.getHours()*60+now.getMinutes();
+   items.push({value:minutesToTime(start),free:!past&&!collision(day,start,end),selected:time.value===minutesToTime(start)});
+  }
+  var groups=[
+   {title:'Manhã',items:items.filter(function(x){return minutes(x.value)<720;})},
+   {title:'Tarde',items:items.filter(function(x){return minutes(x.value)>=720&&minutes(x.value)<1080;})},
+   {title:'Fim do dia',items:items.filter(function(x){return minutes(x.value)>=1080;})}
+  ];
+  box.innerHTML=groups.map(function(g){
+   return '<section class="time-group"><h4 class="time-group-title">'+g.title+'</h4><div class="time-grid">'+g.items.map(function(x){
+    return '<button type="button" '+(x.free?'':'disabled')+' class="time-option '+(x.selected?'is-selected':'')+'" '+(x.free?'data-manual-time="'+x.value+'"':'')+' aria-pressed="'+(x.selected?'true':'false')+'">'+x.value+'</button>';
+   }).join('')+'</div></section>';
+  }).join('')+'<p class="text-xs text-nude-700">Escolha um horário livre ou altere pelo campo de horário. O sistema verifica novamente antes de salvar.</p>';
+  box.querySelectorAll('[data-manual-time]').forEach(function(button){
+   button.addEventListener('click',function(){time.value=button.dataset.manualTime;render();});
+  });
+  var chosen=document.getElementById('remPicked');
+  if(chosen)chosen.innerHTML='<span>Horário escolhido</span><strong>'+(time.value||'Não selecionado')+'</strong><span>'+day.split('-').reverse().join('/')+'</span>';
+ }
+ function validate(){
+  var day=document.getElementById('manualDate')?.value||'',value=document.getElementById('manualTime')?.value||'';
+  var service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null;
+  var start=minutes(value),duration=Math.max(1,Number(service&&service.duration)||60),end=start+duration;
+  if(!day||!service||!Number.isFinite(start)){showToast('Escolha data, procedimento e horário.');return false;}
+  if(day<(typeof localTodayISO==='function'?localTodayISO():'')){showToast('Não é possível cadastrar encaixe em uma data passada.');return false;}
+  if(start<480||end>1140){showToast('O atendimento precisa começar a partir das 08:00 e terminar até as 19:00.');return false;}
+  if(start%15!==0){showToast('Escolha um horário em intervalos de 15 minutos.');return false;}
+  if(day===localTodayISO()){
+   var now=new Date();if(start<=now.getHours()*60+now.getMinutes()){showToast('Esse horário já passou. Escolha outro.');return false;}
+  }
+  if(collision(day,start,end)){showToast('Esse horário conflita com outro atendimento ou bloqueio. Escolha outro horário.');render();return false;}
+  return true;
+ }
+ var oldAdd=window.addManualBooking;
+ if(typeof oldAdd==='function'&&!oldAdd.__organizedFinal){
+  var safeAdd=function(){if(!validate())return;return oldAdd.apply(this,arguments);};
+  safeAdd.__organizedFinal=true;window.addManualBooking=safeAdd;
+ }
+ var oldOpen=window.openRenataEncaixe;
+ if(typeof oldOpen==='function'&&!oldOpen.__organizedFinal){
+  var safeOpen=function(){var result=oldOpen.apply(this,arguments);normalize();render();return result;};
+  safeOpen.__organizedFinal=true;window.openRenataEncaixe=safeOpen;
+ }
+ document.addEventListener('change',function(e){
+  if(e.target&&['manualDate','manualTime','manualService','manualAdditionalService'].includes(e.target.id))render();
+ });
+ document.addEventListener('input',function(e){if(e.target&&e.target.id==='manualTime')render();});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){normalize();render();});
+ else{normalize();render();}
+})();
+</script>
+
 </body>
 </html>
 
