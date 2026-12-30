@@ -2346,7 +2346,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     const box=document.getElementById('manualTimePicker'),date=document.getElementById('manualDate'),timeInput=document.getElementById('manualTime');
     if(!box||!date||!timeInput)return;
     const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''):null,day=date.value;
-    if(!day||!service){timeInput.value='';box.innerHTML='<p class="text-xs text-nude-700 bg-nude-50 rounded-xl p-3">Escolha a data e o procedimento para visualizar os horários livres.</p>';return;}
+    if(!day||!service){box.innerHTML='<p class="text-xs text-nude-700 bg-nude-50 rounded-xl p-3">Escolha a data e o procedimento para visualizar os horários livres. O horário selecionado na agenda será mantido.</p>';return;}
     const duration=Number(service.duration)||60,bookings=state.appointments.filter(a=>a.date===day&&a.status!=='rejected'&&a.status!=='cancelled'),blocks=(state.manualBlocks||[]).filter(b=>b.date===day),now=new Date(),slots=[];
     for(let m=480;m<=1140;m+=30){
       const end=m+duration;
