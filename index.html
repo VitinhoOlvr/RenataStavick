@@ -2784,24 +2784,67 @@ function renderClientHistory(){
 #renataAppointmentSheet .rva-sheet button{font-size:14px!important;min-height:44px}
 #manualTimePicker{max-height:310px;overflow-y:auto;overscroll-behavior:contain;scroll-margin-top:12px;margin-top:4px}
 #manualTimePicker .time-option{font-size:15px!important;min-height:44px!important}#manualTimePicker .time-group-title{font-size:14px!important}
-#renataQuickFab{right:14px!important;bottom:calc(14px + env(safe-area-inset-bottom))!important}
+#renataQuickFab{right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important}
+#adminPanelContent{font-size:17px!important}
+#adminPanelContent p,#adminPanelContent label,#adminPanelContent input,#adminPanelContent select,#adminPanelContent textarea,#adminPanelContent button{font-size:16px!important;line-height:1.5}
+#renataAdminTabs .renata-tab{min-height:48px!important;padding:14px 16px!important}
+#manualTimePicker{position:relative;scroll-margin-top:8px;max-height:250px!important;margin-top:2px!important}
+#manualTimePicker .time-option{min-height:46px!important}
+#renataAppointmentSheet .rva-sheet{max-height:calc(100dvh - 24px)!important}
+#renataAppointmentSheet .rva-sheet button{min-height:46px!important;font-size:15px!important}
+@media(max-width:640px){#renataAdminTabs{display:flex;gap:6px;align-items:center}#renataAdminTabs [data-admin-tab="encaixes"]{margin-left:auto!important}#adminPanelContent .text-xs{font-size:14px!important}}
 </style>
 <script id="renata-final-usability-js">
 (function(){
 if(window.__renataFinalUsability)return;window.__renataFinalUsability=true;
 window.renataAgendaNewAt=function(event){
- const timeline=event.currentTarget;if(event.target&&event.target.closest&&event.target.closest(".rva-appt"))return;
- const rect=timeline.getBoundingClientRect();const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
- const mins=Math.max(480,Math.min(1140,480+Math.round(y/60)*30));
- const date=document.getElementById("manualDate");const time=document.getElementById("manualTime");
- if(date)date.value=typeof selectedDay!=="undefined"&&selectedDay?selectedDay:(document.getElementById("adminFilterDate")||{}).value||localTodayISO();
+ const timeline=event.currentTarget;
+ if(event.target&&event.target.closest&&event.target.closest(".rva-appt,.rva-block"))return;
+ const rect=timeline.getBoundingClientRect();
+ const y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+ const pixelsPerMinute=rect.height/840;
+ const mins=Math.max(480,Math.min(1140,480+Math.round((y/pixelsPerMinute)/30)*30));
+ const date=document.getElementById("manualDate"),time=document.getElementById("manualTime");
+ const chosenDate=(document.getElementById("adminFilterDate")||{}).value||localTodayISO();
+ if(date)date.value=chosenDate;
  if(time)time.value=String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
  if(typeof switchRenataAdminTab==="function")switchRenataAdminTab("encaixes");
  if(typeof renderManualTimes==="function")renderManualTimes();
- setTimeout(()=>document.getElementById("manualName")&&document.getElementById("manualName").focus(),80);
+ const picker=document.getElementById("manualTimePicker");
+ if(picker)picker.scrollIntoView({block:"nearest",behavior:"smooth"});
+ setTimeout(()=>document.getElementById("manualName")&&document.getElementById("manualName").focus(),100);
 };
 function lazyVideos(){document.querySelectorAll("video").forEach(v=>{v.preload="none";const load=()=>{v.querySelectorAll("source[data-lazy-src]").forEach(src=>{src.src=src.dataset.lazySrc;src.removeAttribute("data-lazy-src");});v.load();};if("IntersectionObserver" in window){const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){load();io.disconnect();}}),{rootMargin:"250px"});io.observe(v);}else load();});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",lazyVideos);else lazyVideos();
+})();
+</script>
+
+<!-- Edição consolidada de cadastro sem alterar o esquema do Supabase. -->
+<script id="renata-client-record-editor">
+(function(){
+ if(window.__renataClientRecordEditor)return;window.__renataClientRecordEditor=true;
+ window.editKnownClient=function(key){
+  const clients=Array.isArray(state.clients)?state.clients:[];
+  const histories=Array.isArray(state.clientHistory)?state.clientHistory:[];
+  const appointments=Array.isArray(state.appointments)?state.appointments:[];
+  const digits=v=>String(v||"").replace(/\\D/g,"");
+  const same=r=>(digits(r.phone)||String(r.name||"").trim().toLocaleLowerCase("pt-BR"))===key;
+  const client=clients.find(same),history=histories.find(same),appt=appointments.find(same);
+  if(!client&&!history&&!appt)return;
+  const currentName=client?.name||history?.name||appt?.name||"";
+  const currentPhone=client?.phone||history?.phone||appt?.phone||"";
+  const name=prompt("Nome completo da cliente:",currentName);if(name===null)return;
+  const phone=prompt("Telefone / WhatsApp com DDD:",currentPhone);if(phone===null)return;
+  const clean=name.trim();if(!clean){showToast("Informe o nome da cliente.");return;}
+  const formatted=phone.trim()?formatBrazilPhoneInput(phone):"";
+  let record=client;
+  if(!record){record={id:"client_"+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString()};clients.push(record);state.clients=clients;}
+  record.name=clean;record.phone=formatted;
+  histories.forEach(h=>{if(same(h)){h.name=clean;h.phone=formatted;}});
+  appointments.forEach(a=>{if(same(a)){a.name=clean;a.phone=formatted;}});
+  saveState();renderClientHistory();renderAdmin();
+  showToast("Cadastro atualizado. Os agendamentos e o histórico vinculados foram sincronizados.");
+ };
 })();
 </script>
 </body>
