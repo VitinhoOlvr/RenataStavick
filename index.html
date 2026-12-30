@@ -2358,6 +2358,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     box.innerHTML=groups.map(g=>'<div class="time-group"><div class="time-group-title">'+g.title+'</div><div class="time-grid">'+g.items.map(x=>'<button type="button" '+(x.free?'':'disabled')+' class="time-option '+(timeInput.value===x.time?'is-selected':'')+'" '+(x.free?'data-manual-time="'+x.time+'"':'')+' title="'+(x.free?'Horário livre':'Horário ocupado')+'">'+x.time+'</button>').join('')+'</div></div>').join('')+'<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span></div>';
     box.querySelectorAll('[data-manual-time]').forEach(btn=>btn.addEventListener('click',()=>{timeInput.value=btn.dataset.manualTime;renderManualTimes();}));
   }
+  window.renderManualTimes=renderManualTimes;
   function setupManualCalendar(){
     const date=document.getElementById('manualDate'),time=document.getElementById('manualTime'),service=document.getElementById('manualService'),additional=document.getElementById('manualAdditionalService');
     if(!date||!time)return;
@@ -2862,5 +2863,314 @@ window.renataReopenCompleted=function(id){
  showToast("Status corrigido para confirmado. Pagamentos preservados.");
 };
 </script>
+
+<style id="renata-admin-complete-fix">
+  #renataAdminTabPanels .renata-tab-panel{font-size:16px}
+  #renataAdminTabPanels input,#renataAdminTabPanels select,#renataAdminTabPanels textarea,#renataAdminTabPanels button{font-size:16px;line-height:1.45}
+  #renataAdminTabPanels input,#renataAdminTabPanels select,#renataAdminTabPanels textarea{min-height:46px}
+  #renataAdminTabs [data-admin-tab="encaixes"]{order:99;margin-left:auto!important}
+  #manualTimePicker{max-height:min(34vh,220px)!important;overflow-y:auto;scroll-margin-top:76px;margin-top:2px!important}
+  #manualTimePicker .time-option{min-height:46px;font-size:15px}
+  #renataAppointmentSheet{align-items:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}
+  #renataAppointmentSheet .rva-sheet{max-height:calc(100dvh - 20px)!important;width:min(100%,560px);font-size:16px}
+  #renataAppointmentSheet .rva-sheet button{min-height:46px;font-size:15px}
+  #renataQuickFab{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:70;width:58px;height:58px;border:0;border-radius:50%;background:#b76e79;color:#fff;box-shadow:0 8px 24px #704b4b44;font-size:27px;display:none;align-items:center;justify-content:center}
+  #renataQuickFab:focus-visible{outline:3px solid #7e4049;outline-offset:4px}
+  #renataRecordEditor{position:fixed;inset:0;z-index:10020;background:#2b202299;display:none;align-items:flex-start;justify-content:center;padding:12px;overflow:auto}
+  #renataRecordEditor.open{display:flex}
+  #renataRecordEditor .rre-card{width:min(100%,620px);margin:auto;background:#fffaf7;border:1px solid #eadcda;border-radius:20px;padding:18px;box-shadow:0 20px 70px #2b202255}
+  #renataRecordEditor label{display:block;font-size:14px;font-weight:700;color:#704b4b;margin:10px 0 5px}
+  #renataRecordEditor input,#renataRecordEditor select,#renataRecordEditor textarea{width:100%;min-height:46px;border:1px solid #eadcda;border-radius:11px;background:white;padding:10px 12px;color:#463638;font-size:16px}
+  #renataRecordEditor textarea{min-height:84px}
+  #renataRecordEditor .rre-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  #renataRecordEditor .rre-actions button{flex:1 1 130px;min-height:48px;border-radius:12px;font-weight:800;padding:10px}
+  #renataRecordEditor .rre-save{background:#b76e79;color:white}
+  #renataRecordEditor .rre-cancel{background:#f7f0eb;color:#704b4b;border:1px solid #eadcda}
+  .renata-client-alpha{gap:7px!important}
+  .renata-client-alpha button{min-width:38px;min-height:42px;font-size:14px!important}
+  #clientHistoryList .rre-client-card{border:1px solid #eadcda;border-radius:14px;background:#fffaf7;padding:14px}
+  #clientHistoryList .rre-client-card h4{font-size:17px}
+  #clientHistoryList .rre-client-card p,#clientHistoryList .rre-client-card button{font-size:14px}
+  @media(max-width:640px){#renataQuickFab{right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:54px;height:54px}#renataRecordEditor .rre-card{padding:14px}}
+</style>
+<script id="renata-admin-complete-fix-js">
+(function(){
+  if(window.__renataAdminCompleteFix)return;
+  window.__renataAdminCompleteFix=true;
+  const norm=function(v){return String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');};
+  const digits=function(v){return String(v||'').replace(/\D/g,'');};
+  const clientKey=function(r){return digits(r&&r.phone)||norm(r&&r.name);};
+  const blank=function(v){const s=norm(v);return !s||s==='nome nao informado'||s==='cliente sem nome'||s==='procedimento nao informado';};
+  const esc=function(v){return typeof escapeHtml==='function'?escapeHtml(v):String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  const exportRows=[
+    ['2026-12-28','08:00','09:40','Daiane unha','Manutenção de fibra de vidro'],
+    ['2026-12-28','10:00','11:40','Letícia Anne','Aplicação de fibra de vidro'],
+    ['2026-12-28','12:00','14:15','Yasmin Bauducco','Manutenção de fibra de vidro, Sobrancelha design'],
+    ['2026-12-28','14:30','16:00','Silvana loiola','Manutenção de fibra de vidro'],
+    ['2026-12-28','16:00','18:00','Aline dentinho','Aplicação cílios'],
+    ['2026-12-28','19:30','20:30','Samady','Esmaltação em gel (mão)'],
+    ['2026-12-29','08:30','10:00','Ana irmã gaby','Esmaltação em gel pé e mão'],
+    ['2026-12-29','10:00','12:10','Mikaela bia','Manutenção de fibra de vidro, Esmaltação em gel (pé)'],
+    ['2026-12-29','12:30','14:40','Querida','Manutenção de fibra de vidro, Pé tradicional'],
+    ['2026-12-29','14:40','16:20','Rita','Manutenção de fibra de vidro'],
+    ['2026-12-29','16:30','18:30','Maria','Aplicação cílios'],
+    ['2026-12-29','18:30','20:00','Maria mariano','Blindagem'],
+    ['2026-12-29','20:00','21:40','Rafa filha','Manutenção cílios'],
+    ['2026-12-30','08:00','11:30','Roseane prado','Manutenção de fibra de vidro, Manutenção cílios, Sobrancelha renna'],
+    ['2026-12-30','12:00','13:00','Lucas','Esmaltação tradicional (pé e mão)'],
+    ['2026-12-30','13:00','14:00','Nah','Esmaltação em gel (pé)'],
+    ['2026-12-30','14:00','15:40','Lary seballo','Manutenção de fibra de vidro'],
+    ['2026-12-30','16:00','17:30','Cristina silvia','Esmaltação em gel (mão), Pé tradicional'],
+    ['2026-12-30','18:00','19:00','Mayra 💜💜','Mão tradicional'],
+    ['2026-12-30','19:00','20:00','Vera Paloma','Esmaltação tradicional (pé e mão)'],
+    ['2026-12-30','20:00','22:00','Ariana soares','Esmaltação em gel (mão), Esmaltação em gel (mão)'],
+    ['2026-12-31','08:00','09:40','Evelyn Pedro','Manutenção cílios'],
+    ['2026-12-31','10:00','11:00','Fabiana T pedroso','Esmaltação em gel (mão)'],
+    ['2026-12-31','11:00','12:40','Bruna loira','Manutenção de fibra de vidro'],
+    ['2026-12-31','13:00','14:40','Danny','Manutenção de fibra de vidro'],
+    ['2026-12-31','15:00','18:50','Aline dentinho','Manutenção de fibra de vidro, Manutenção cílios, Pé tradicional'],
+    ['2027-01-05','08:30','10:00','Márcia Tainá','Blindagem'],
+    ['2027-01-05','10:00','11:00','Beatriz Santana','Esmaltação em gel (mão)'],
+    ['2027-01-05','11:00','12:40','Val','Manutenção de fibra de vidro'],
+    ['2027-01-05','12:40','13:40','Lary val','Esmaltação em gel (mão)'],
+    ['2027-01-05','14:00','15:40','Rayssa val','Manutenção de fibra de vidro'],
+    ['2027-01-05','16:00','17:40','Mariana indrigo','Manutenção de fibra de vidro'],
+    ['2027-01-05','18:00','19:40','Kemilly santa rita','Manutenção de fibra de vidro'],
+    ['2027-01-06','10:00','11:00','Vivine','Esmaltação em gel (mão)'],
+    ['2027-01-06','11:00','12:30','Gisele isa','Esmaltação em gel pé e mão'],
+    ['2027-01-06','13:00','15:30','Keila ❤️','Esmaltação em gel pé e mão, Sobrancelha renna'],
+    ['2027-01-06','16:00','17:40','Adrielly Dany','Manutenção de fibra de vidro'],
+    ['2027-01-06','17:40','19:10','Rafaela taina','Blindagem, Pé tradicional'],
+    ['2027-01-07','08:00','09:40','Ester','Manutenção cílios'],
+    ['2027-01-07','10:00','11:40','Aninha','Manutenção de fibra de vidro'],
+    ['2027-01-07','12:00','13:40','Regina Ribeiro','Manutenção de fibra de vidro'],
+    ['2027-01-07','14:00','17:55','Lud','Manutenção de fibra de vidro, Aplicação cílios'],
+    ['2027-01-07','18:30','19:00','Gabriel Cardoso','Pé tradicional'],
+    ['2027-01-08','10:00','12:00','Tati gaby','Blindagem, Pé tradicional'],
+    ['2027-01-08','12:00','13:30','Maíra taffuri','Blindagem'],
+    ['2027-01-08','14:00','15:40','Talita juliana','Manutenção de fibra de vidro'],
+    ['2027-01-08','16:00','17:00','Erika loja','Esmaltação em gel (mão)'],
+    ['2027-01-08','18:00','19:40','Andressa bellicasa','Manutenção de fibra de vidro'],
+    ['2027-01-08','19:40','21:20','Maria Gaby ju','Manutenção cílios'],
+    ['2027-01-09','08:00','09:40','Thais cezila','Manutenção de fibra de vidro'],
+    ['2027-01-09','10:00','12:00','Ana Paula','Blindagem, Hidragloss color'],
+    ['2027-01-09','12:00','13:40','Luana Sciolla aninha','Manutenção de fibra de vidro'],
+    ['2027-01-09','14:00','15:40','Andrea Isa escola','Manutenção de fibra de vidro'],
+    ['2027-01-10','11:00','12:40','Suzan','Manutenção de fibra de vidro'],
+    ['2027-01-11','08:30','10:40','Thais veiga (rose)','Manutenção de fibra de vidro, Pé tradicional'],
+    ['2027-01-11','11:30','14:10','Lidiane','Manutenção de fibra de vidro, Esmaltação em gel (pé)'],
+    ['2027-01-11','15:00','18:00','Ste Solange','Manutenção de fibra de vidro, Manutenção cílios'],
+    ['2027-01-11','18:00','19:40','Márcia eloisa','Manutenção de fibra de vidro'],
+    ['2027-01-12','08:00','09:40','Daiane unha','Manutenção de fibra de vidro'],
+    ['2027-01-12','10:00','11:40','Tais','Manutenção de fibra de vidro'],
+    ['2027-01-12','12:00','13:40','Vi loja','Manutenção de fibra de vidro'],
+    ['2027-01-13','08:30','10:40','Hosleana','Manutenção de fibra de vidro, Pé tradicional'],
+    ['2027-01-13','16:00','18:00','Verinha','Blindagem, Pé tradicional'],
+    ['2027-01-15','08:30','11:10','Mikaela bia','Manutenção de fibra de vidro, Esmaltação em gel (pé)'],
+    ['2027-01-15','15:00','17:40','Elen pioneira','Manutenção de fibra de vidro, Esmaltação em gel (pé)'],
+    ['2027-01-15','18:00','19:40','Dani Caetano','Manutenção de fibra de vidro'],
+    ['2027-01-16','10:00','11:40','Kim','Manutenção de fibra de vidro'],
+    ['2027-01-16','13:00','14:40','Danny','Manutenção de fibra de vidro'],
+    ['2027-01-16','15:00','17:40','Tamara andre','Manutenção de fibra de vidro, Sobrancelha renna'],
+    ['2027-01-18','12:00','14:40','Yasmin Bauducco','Remoção de fibra, Aplicação de fibra de vidro'],
+    ['2027-01-18','15:00','16:40','Letícia Anne','Manutenção de fibra de vidro'],
+    ['2027-01-21','17:30','19:00','Rafaela taina','Esmaltação em gel (mão), Pé tradicional'],
+    ['2027-01-22','08:00','09:40','Aninha','Manutenção de fibra de vidro'],
+    ['2027-01-22','17:00','18:40','Maria Gaby ju','Manutenção cílios'],
+    ['2027-01-29','08:00','10:40','Regina Ribeiro','Manutenção de fibra de vidro, Esmaltação em gel (pé)']
+  ];
+  function repairFromExport(){
+    if(typeof state==='undefined'||!Array.isArray(state.appointments)||!state.appointments.length)return 0;
+    let changed=0;
+    state.clients=Array.isArray(state.clients)?state.clients:[];
+    exportRows.forEach(function(row){
+      const matches=state.appointments.filter(function(a){return String(a.date||'')===row[0]&&String(a.time||'').slice(0,5)===row[1];});
+      if(matches.length!==1)return;
+      const a=matches[0];let touched=false;
+      if(blank(a.name)){a.name=row[3];touched=true;}
+      if(blank(a.service)){a.service=row[4];touched=true;}
+      const end=timeToMinutes(row[2]);
+      if(blank(a.endTime)||a.endTime==='--:--'){a.endTime=row[2];touched=true;}
+      if(!Number.isFinite(Number(a.duration))||Number(a.duration)<=0){a.duration=end-timeToMinutes(row[1]);touched=true;}
+      if(touched){
+        const key=norm(row[3]);
+        const existing=state.clients.find(function(c){return norm(c.name)===key||(digits(c.phone)&&digits(c.phone)===digits(a.phone));});
+        if(existing){existing.name=row[3];if(!existing.phone&&a.phone)existing.phone=a.phone;}
+        else state.clients.push({id:'client_pdf_'+row[0].replace(/-/g,'')+'_'+row[1].replace(':',''),name:row[3],phone:a.phone||'',createdAt:new Date().toISOString(),notes:'Nome e procedimento conferidos com a agenda exportada em 29/12/2026.'});
+        changed++;
+      }
+    });
+    if(changed)saveState();
+    return changed;
+  }
+  function getGroup(key){
+    const clients=Array.isArray(state.clients)?state.clients:[];
+    const appts=Array.isArray(state.appointments)?state.appointments:[];
+    const history=Array.isArray(state.clientHistory)?state.clientHistory:[];
+    const all=[...clients,...appts,...history];
+    const found=all.find(function(r){return clientKey(r)===key;});
+    if(!found)return null;
+    return {key:key,name:found.name||'Cliente',phone:found.phone||'',client:clients.find(function(r){return clientKey(r)===key;})||null,
+      appointments:appts.filter(function(r){return clientKey(r)===key;}),
+      history:history.filter(function(r){return clientKey(r)===key;})};
+  }
+  function ensureEditor(){
+    let root=document.getElementById('renataRecordEditor');
+    if(root)return root;
+    root=document.createElement('div');root.id='renataRecordEditor';
+    root.addEventListener('click',function(e){if(e.target===root)root.classList.remove('open');});
+    document.body.appendChild(root);return root;
+  }
+  function showEditor(title,body,onSave){
+    const root=ensureEditor();
+    root.innerHTML='<div class="rre-card"><div class="flex items-center justify-between gap-3"><h3 class="font-serif text-xl font-bold text-nude-900">'+esc(title)+'</h3><button type="button" class="rre-cancel rounded-xl px-3 py-2" data-rre-close>Fechar</button></div>'+body+'<div class="rre-actions"><button type="button" class="rre-cancel" data-rre-close>Cancelar</button><button type="button" class="rre-save" data-rre-save>Salvar alterações</button></div></div>';
+    root.querySelectorAll('[data-rre-close]').forEach(function(b){b.addEventListener('click',function(){root.classList.remove('open');});});
+    root.querySelector('[data-rre-save]').addEventListener('click',onSave);
+    root.classList.add('open');
+  }
+  function updateIdentity(oldName,oldPhone,newName,newPhone,notes){
+    const oldKey=digits(oldPhone)||norm(oldName);
+    const clients=Array.isArray(state.clients)?state.clients:[];
+    let client=clients.find(function(c){return clientKey(c)===oldKey;});
+    if(!client){client={id:'client_'+Math.random().toString(36).slice(2,10),createdAt:new Date().toISOString()};clients.push(client);state.clients=clients;}
+    client.name=newName;client.phone=newPhone;client.notes=notes||client.notes||'';
+    [state.appointments||[],state.clientHistory||[]].forEach(function(rows){
+      rows.forEach(function(r){if(clientKey(r)===oldKey){r.name=newName;r.phone=newPhone;}});
+    });
+    const seen=new Set();
+    state.clients=clients.filter(function(c){
+      const k=clientKey(c);if(k!==oldKey)return true;
+      if(seen.has(k)){if(!client.notes&&c.notes)client.notes=c.notes;return false;}
+      seen.add(k);return true;
+    });
+  }
+  window.editKnownClient=function(key){
+    const group=getGroup(key);if(!group){showToast('Não encontrei esse cadastro. Atualize a lista e tente novamente.');return;}
+    const body='<div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label for="rreClientName">Nome completo</label><input id="rreClientName" value="'+esc(group.name)+'" autocomplete="name"></div><div><label for="rreClientPhone">Telefone / WhatsApp</label><input id="rreClientPhone" value="'+esc(group.phone)+'" inputmode="tel"></div></div><label for="rreClientNotes">Observações da cliente</label><textarea id="rreClientNotes">'+esc(group.client&&group.client.notes||'')+'</textarea><p class="text-xs text-nude-700 mt-2">'+group.appointments.length+' agendamento(s) e '+group.history.length+' registro(s) de histórico vinculados. Alterar o contato atualiza os registros relacionados sem apagar pagamentos.</p>';
+    showEditor('Editar cadastro da cliente',body,function(){
+      const name=document.getElementById('rreClientName').value.trim();
+      const raw=document.getElementById('rreClientPhone').value.trim();
+      const notes=document.getElementById('rreClientNotes').value.trim();
+      if(!name){showToast('Informe o nome da cliente.');return;}
+      updateIdentity(group.name,group.phone,name,raw?formatBrazilPhoneInput(raw):'',notes);
+      saveState();document.getElementById('renataRecordEditor')?.classList.remove('open');renderClientHistory();renderAdmin();showToast('Cadastro e registros relacionados atualizados.');
+    });
+    document.getElementById('rreClientPhone').addEventListener('input',function(){this.value=formatBrazilPhoneInput(this.value);});
+  };
+  window.editAppointment=function(id){
+    const a=(state.appointments||[]).find(function(x){return String(x.id)===String(id);});if(!a)return;
+    const body='<div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label for="rreApptName">Cliente</label><input id="rreApptName" value="'+esc(a.name||'')+'"></div><div><label for="rreApptPhone">Telefone / WhatsApp</label><input id="rreApptPhone" value="'+esc(a.phone||'')+'" inputmode="tel"></div><div><label for="rreApptDate">Data</label><input id="rreApptDate" type="date" value="'+esc(a.date||'')+'"></div><div><label for="rreApptTime">Horário</label><input id="rreApptTime" type="time" value="'+esc(a.time||'')+'"></div><div><label for="rreApptDuration">Duração (minutos)</label><input id="rreApptDuration" type="number" min="15" step="5" value="'+(Number(a.duration)||60)+'"></div><div><label for="rreApptPrice">Valor (R$)</label><input id="rreApptPrice" type="number" min="0" step="0.01" value="'+(Number(a.price)||0)+'"></div></div><label for="rreApptService">Procedimento(s)</label><input id="rreApptService" list="rreServiceOptions" value="'+esc(a.service||'')+'"><datalist id="rreServiceOptions">'+(state.services||[]).map(function(s){return '<option value="'+esc(s.name)+'"></option>';}).join('')+'</datalist><label for="rreApptStatus">Status do atendimento</label><select id="rreApptStatus"><option value="pending">Pendente</option><option value="confirmed">Confirmado</option><option value="completed">Realizado</option><option value="rejected">Recusado / cancelado</option></select><label for="rreApptNote">Observações</label><textarea id="rreApptNote">'+esc(a.note||'')+'</textarea><p class="text-xs text-nude-700 mt-2">Os pagamentos já registrados serão preservados. A confirmação não marca comparecimento; somente o status Realizado entra no Financeiro como atendimento concluído.</p>';
+    showEditor('Editar atendimento',body,function(){
+      const name=document.getElementById('rreApptName').value.trim(),raw=document.getElementById('rreApptPhone').value.trim();
+      const date=document.getElementById('rreApptDate').value,time=document.getElementById('rreApptTime').value;
+      const duration=Math.max(15,Number(document.getElementById('rreApptDuration').value)||60);
+      const price=Math.max(0,Number(document.getElementById('rreApptPrice').value)||0);
+      const service=document.getElementById('rreApptService').value.trim(),status=document.getElementById('rreApptStatus').value,note=document.getElementById('rreApptNote').value.trim();
+      if(!name||!service||!date||!time){showToast('Preencha cliente, procedimento, data e horário.');return;}
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){showToast('Data ou horário inválido.');return;}
+      const start=timeToMinutes(time),end=start+duration;
+      const conflict=(state.appointments||[]).some(function(b){return String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(b.status)&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time);})||(state.manualBlocks||[]).some(function(b){return b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start);});
+      if(conflict&&status!=='rejected'){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
+      updateIdentity(a.name||'',a.phone||'',name,raw?formatBrazilPhoneInput(raw):'', '');
+      a.name=name;a.phone=raw?formatBrazilPhoneInput(raw):'';a.date=date;a.time=time;a.duration=duration;a.endTime=minutesToTime(end);a.service=service;a.price=Math.round(price*100)/100;a.note=note;
+      const matched=(state.services||[]).find(function(s){return norm(s.name)===norm(service);});
+      if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];}
+      const previous=a.status;a.status=status;
+      if(status==='completed'){
+        const now=new Date().toISOString();a.completedAt=a.completedAt||now;a.concluido_em=a.concluido_em||a.completedAt;a.realizedDate=a.realizedDate||localTodayISO();
+        const days=matched?Number(matched.prazo_manutencao_dias)||0:Number(a.prazo_manutencao_dias)||0;
+        a.prazo_manutencao_dias=days;a.data_retorno_prevista=days?addDaysISO(a.realizedDate,days):null;
+        state.clientHistory=Array.isArray(state.clientHistory)?state.clientHistory:[];
+        state.clientHistory=state.clientHistory.filter(function(h){return String(h.appointmentId)!==String(a.id);});
+        state.clientHistory.push({id:'hist_'+a.id,appointmentId:a.id,token:a.token,name:a.name,phone:a.phone,service:a.service,serviceId:a.serviceId,serviceIds:a.serviceIds||[],completedAt:a.completedAt,realizedDate:a.realizedDate,maintenanceDays:days,returnDueAt:a.data_retorno_prevista,reminderSentAt:null});
+      }else{
+        delete a.completedAt;delete a.concluido_em;delete a.realizedDate;
+        state.clientHistory=(state.clientHistory||[]).filter(function(h){return String(h.appointmentId)!==String(a.id);});
+      }
+      saveState();document.getElementById('renataRecordEditor')?.classList.remove('open');document.getElementById('renataAppointmentSheet')?.classList.remove('open');
+      renderAdmin();renderClientHistory();renderTimes();
+      showToast(previous==='completed'&&status!=='completed'?'Status corrigido. Pagamentos preservados.':'Atendimento atualizado e sincronizado.');
+    });
+    document.getElementById('rreApptStatus').value=a.status||'pending';
+    document.getElementById('rreApptPhone').addEventListener('input',function(){this.value=formatBrazilPhoneInput(this.value);});
+  };
+  window.renderClientHistory=function(){
+    const box=document.getElementById('clientHistoryList');if(!box||typeof state==='undefined')return;
+    const search=document.getElementById('clientHistorySearch'),term=norm(search&&search.value),termDigits=digits(search&&search.value);
+    const groups=new Map();
+    const add=function(r,kind){
+      if(!r||!String(r.name||'').trim())return;
+      const key=clientKey(r);if(!key)return;
+      let g=groups.get(key);if(!g){g={key:key,name:r.name,phone:r.phone||'',client:null,appointments:[],history:[]};groups.set(key,g);}
+      if(kind==='client'){g.client=r;g.name=r.name||g.name;g.phone=r.phone||g.phone;}
+      if(kind==='appointment'){g.appointments.push(r);if(blank(g.name)||g.name==='Cliente')g.name=r.name;g.phone=r.phone||g.phone;}
+      if(kind==='history'){g.history.push(r);if(blank(g.name))g.name=r.name;g.phone=r.phone||g.phone;}
+    };
+    (state.clients||[]).forEach(function(r){add(r,'client');});
+    (state.appointments||[]).forEach(function(r){add(r,'appointment');});
+    (state.clientHistory||[]).forEach(function(r){add(r,'history');});
+    const letters=['TODAS',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    let alpha=document.getElementById('renataClientAlpha');
+    if(!alpha&&search){alpha=document.createElement('div');alpha.id='renataClientAlpha';alpha.className='renata-client-alpha';search.parentElement.insertAdjacentElement('afterend',alpha);}
+    if(alpha){
+      alpha.innerHTML=letters.map(function(l){return '<button type="button" data-initial="'+l+'" class="'+((window.renataClientInitial||'TODAS')===l?'active':'')+'">'+(l==='TODAS'?'Todas':l)+'</button>';}).join('');
+      alpha.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){window.renataClientInitial=b.dataset.initial;renderClientHistory();});});
+    }
+    const list=[...groups.values()].filter(function(g){const text=norm(g.name+' '+g.phone);return (!term||text.includes(term)||digits(g.phone).includes(termDigits))&&((window.renataClientInitial||'TODAS')==='TODAS'||norm(g.name).charAt(0)===norm(window.renataClientInitial));}).sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR');});
+    box.innerHTML=list.length?list.map(function(g){
+      const appts=g.appointments.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''));});
+      const hist=g.history.slice().sort(function(a,b){return String(b.realizedDate||b.completedAt||'').localeCompare(String(a.realizedDate||a.completedAt||''));});
+      const items=appts.map(function(a){const status=a.status==='completed'?'Realizado':a.status==='confirmed'?'Confirmado':a.status==='pending'?'Pendente':'Cancelado';return '<div class="flex flex-wrap items-center justify-between gap-2 border-t border-nude-200 pt-2"><div class="min-w-0"><b>'+esc(a.service||'Procedimento não informado')+'</b><p>'+esc((a.date||'').split('-').reverse().join('/')+' '+(a.time||''))+' · '+esc(status)+' · '+esc(formatMoneyAmount(a.price))+'</p></div><div class="flex gap-1"><button type="button" class="rounded-lg bg-rose-100 px-3 py-2" data-edit-appt="'+esc(a.id)+'">Editar</button>'+(a.status!=='completed'&&!['rejected','cancelled'].includes(a.status)?'<button type="button" class="rounded-lg bg-emerald-100 px-3 py-2" data-complete-appt="'+esc(a.id)+'">Realizado</button>':'')+'</div></div>';}).join('');
+      const histories=hist.map(function(h){return '<div class="border-t border-nude-200 pt-2"><b>'+esc(h.service||'Atendimento realizado')+'</b><p>'+esc((h.realizedDate||'').split('-').reverse().join('/'))+' · Histórico concluído</p></div>';}).join('');
+      return '<article class="rre-client-card space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h4 class="font-bold text-nude-900">'+esc(g.name)+'</h4><p>'+esc(g.phone||'Telefone não informado')+' · '+g.appointments.length+' agendamento(s) · '+g.history.length+' histórico(s)</p>'+(g.client&&g.client.notes?'<p class="text-nude-700">'+esc(g.client.notes)+'</p>':'')+'</div><button type="button" class="rounded-xl bg-rose-100 text-rose-800 px-3 py-2 font-bold" data-edit-client="'+encodeURIComponent(g.key)+'">Editar cadastro</button></div><div class="space-y-2">'+items+histories+'</div></article>';
+    }).join(''):'<p class="text-sm text-nude-700">Nenhuma cliente encontrada para esse filtro.</p>';
+    box.querySelectorAll('[data-edit-client]').forEach(function(b){b.addEventListener('click',function(){window.editKnownClient(decodeURIComponent(b.dataset.editClient));});});
+    box.querySelectorAll('[data-edit-appt]').forEach(function(b){b.addEventListener('click',function(){window.editAppointment(b.dataset.editAppt);});});
+    box.querySelectorAll('[data-complete-appt]').forEach(function(b){b.addEventListener('click',function(){completeAppointment(b.dataset.completeAppt);});});
+  };
+  function ensureQuickFab(){
+    if(!document.getElementById('renataQuickFab')){
+      const b=document.createElement('button');b.id='renataQuickFab';b.type='button';b.title='Cadastrar encaixe';b.setAttribute('aria-label','Cadastrar encaixe');b.textContent='+';
+      b.addEventListener('click',function(){
+        const date=document.getElementById('adminFilterDate'),manualDate=document.getElementById('manualDate'),manualTime=document.getElementById('manualTime');
+        if(manualDate)manualDate.value=date&&date.value?date.value:localTodayISO();
+        if(manualTime)manualTime.value='';
+        if(typeof switchRenataAdminTab==='function')switchRenataAdminTab('encaixes');
+        if(typeof window.renderManualTimes==='function')window.renderManualTimes();
+        document.getElementById('manualName')?.focus();
+      });
+      document.body.appendChild(b);
+    }
+    const logged=typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn;
+    document.getElementById('renataQuickFab').style.display=logged?'flex':'none';
+  }
+  window.renataAgendaNewAt=function(event){
+    if(event&&event.target&&event.target.closest&&event.target.closest('.rva-appt,.rva-block'))return;
+    const timeline=event&&event.currentTarget;if(!timeline)return;
+    const rect=timeline.getBoundingClientRect(),y=Math.max(0,Math.min(rect.height,event.clientY-rect.top));
+    const mins=Math.max(480,Math.min(1140,480+Math.round((y/(rect.height||1)*840)/30)*30));
+    const date=document.getElementById('manualDate'),time=document.getElementById('manualTime');
+    const selected=(document.getElementById('adminFilterDate')||{}).value||localTodayISO();
+    if(date)date.value=selected;
+    if(time)time.value=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
+    if(typeof switchRenataAdminTab==='function')switchRenataAdminTab('encaixes');
+    if(typeof window.renderManualTimes==='function')window.renderManualTimes();
+    ensureQuickFab();
+    const picker=document.getElementById('manualTimePicker');if(picker)picker.scrollIntoView({block:'start',behavior:'smooth'});
+    setTimeout(function(){document.getElementById('manualName')?.focus();},120);
+  };
+  const originalRender=window.renderAdmin;
+  if(typeof originalRender==='function'){
+    window.renderAdmin=function(){
+      const repaired=repairFromExport();
+      originalRender.apply(this,arguments);
+      ensureQuickFab();
+      if(repaired&&!window.__renataPdfRepairNotice){window.__renataPdfRepairNotice=true;showToast(repaired+' agendamento(s) recuperado(s) com nome/procedimento/horário da agenda PDF. Telefones não constam no PDF e não foram inventados.');}
+    };
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureQuickFab);else ensureQuickFab();
+})();
+</script>
+
 </body>
 </html>
