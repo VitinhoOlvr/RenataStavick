@@ -4692,10 +4692,10 @@ window.renataReopenCompleted=function(id){
   if(window.__renataAgendaClientNameFix)return;
   window.__renataAgendaClientNameFix=true;
   const arr=v=>Array.isArray(v)?v:[];
-  const digits=v=>String(v||'').replace(/\\D/g,'').replace(/^55(?=\\d{10,11}$)/,'');
+  const digits=v=>String(v||'').replace(/\D/g,'').replace(/^55(?=\\d{10,11}$)/,'');
   const clean=v=>String(v==null?'':v).trim();
   const blank=v=>!clean(v)||/^(cliente|cliente sem nome|nome não informado|nome nao informado|não informado|nao informado)$/i.test(clean(v));
-  const norm=v=>clean(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const norm=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   function recoverNames(){
     if(!window.state||!Array.isArray(state.appointments))return false;
     state.clients=arr(state.clients);state.clientDirectory=arr(state.clientDirectory);state.clientHistory=arr(state.clientHistory);
