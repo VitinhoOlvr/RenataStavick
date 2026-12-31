@@ -4773,7 +4773,8 @@ window.renataReopenCompleted=function(id){
       box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><b class="block mb-1">Nenhum registro encontrado.</b>'+esc(apiError?'Não foi possível consultar agora. Confira a conexão e tente novamente.':'Confira se a Renata cadastrou esse mesmo WhatsApp no perfil da cliente ou no agendamento.')+'</div>';
       return;
     }
-    const upcoming=rows.filter(a=>!['completed','cancelled','canceled','rejected','declined','recusado','cancelado'].includes(statusKey(a.status))&&isoDate(a)>=new Date().toLocaleDateString('en-CA'));
+    const today=typeof localTodayISO==='function'?localTodayISO():[new Date().getFullYear(),String(new Date().getMonth()+1).padStart(2,'0'),String(new Date().getDate()).padStart(2,'0')].join('-');
+    const upcoming=rows.filter(a=>!['completed','cancelled','canceled','rejected','declined','recusado','cancelado'].includes(statusKey(a.status))&&isoDate(a)>=today);
     const history=rows.filter(a=>!upcoming.includes(a));
     const card=a=>{
       const status=statusKey(a.status);
