@@ -4713,23 +4713,29 @@ window.renataReopenCompleted=function(id){
 <!-- CONSULTA FINAL: pesquisa pelo WhatsApp cadastrado e apresenta próximos horários e histórico. -->
 <script id="renata-phone-lookup-final">
 (function(){
-  if(window.__renataPhoneLookupFinalV3)return;
-  window.__renataPhoneLookupFinalV3=true;
+  if(window.__renataPhoneLookupFinalV4)return;
+  window.__renataPhoneLookupFinalV4=true;
   const digits=value=>{
-    let d=String(value??'').replace(/\\D/g,'');
+    let d=String(value??'').replace(/\D/g,'');
     if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);
     return d;
   };
-  const phoneCandidates=a=>[a?.phone,a?.whatsapp,a?.telefone,a?.clientPhone,a?.client_phone,a?.mobile].map(digits).filter(Boolean);
+  const phoneOf=a=>digits(a?.phone||a?.whatsapp||a?.telefone||a?.clientPhone||a?.client_phone||a?.mobile);
   const esc=value=>typeof escapeHtml==='function'?escapeHtml(String(value??'')):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const labels={pending:'Pendente — aguardando confirmação da Renata',confirmed:'Aceito — horário confirmado',accepted:'Aceito — horário confirmado',aceito:'Aceito — horário confirmado',approved:'Aceito — horário confirmado',completed:'Atendimento realizado',rejected:'Recusado',cancelled:'Cancelado',canceled:'Cancelado'};
-  const dateValue=a=>String(a?.date||a?.realizedDate||a?.completedAt||a?.createdAt||'').slice(0,10);
+  const statusKey=value=>String(value||'pending').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const labels={pending:'Pendente — aguardando confirmação da Renata',confirmed:'Aceito — agendamento confirmado',accepted:'Aceito — agendamento confirmado',aceito:'Aceito — agendamento confirmado',approved:'Aceito — agendamento confirmado',completed:'Atendimento realizado',cancelled:'Cancelado',canceled:'Cancelado',cancelado:'Cancelado',rejected:'Recusado',declined:'Recusado',recusado:'Recusado'};
+  const isoDate=a=>String(a?.realizedDate||a?.date||a?.completedAt||a?.createdAt||'').slice(0,10);
+  const displayDate=value=>{
+    const s=String(value||'').slice(0,10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.split('-').reverse().join('/'):(s||'Data não informada');
+  };
   window.lookupBooking=async function(){
-    const field=document.getElementById('lookupTokenInput'),box=document.getElementById('lookupResultContainer');
+    const field=document.getElementById('lookupTokenInput');
+    const box=document.getElementById('lookupResultContainer');
     if(!field||!box)return;
     const phone=digits(field.value);
-    if(!/^\\d{10,11}$/.test(phone)){
-      box.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Informe o mesmo WhatsApp cadastrado no agendamento, com DDD. Exemplo: (11) 99999-9999.</div>';
+    if(phone.length!==10&&phone.length!==11){
+      box.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Informe o mesmo WhatsApp cadastrado com DDD. Exemplo: (11) 99999-9999.</div>';
       field.focus();return;
     }
     box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos e histórico...</p>';
@@ -4737,42 +4743,47 @@ window.renataReopenCompleted=function(id){
     try{
       const result=await renataApi('lookup-phone',{lookupPhone:phone});
       remote=Array.isArray(result?.appointments)?result.appointments:(result?.appointment?[result.appointment]:[]);
-    }catch(error){apiError=error;console.warn('Consulta de histórico por WhatsApp:',error);}
-    let local=[];
-    try{
-      const appointments=Array.isArray(state?.appointments)?state.appointments:[];
-      const clients=[...(Array.isArray(state?.clients)?state.clients:[]),...(Array.isArray(state?.clientDirectory)?state.clientDirectory:[])];
-      const histories=Array.isArray(state?.clientHistory)?state.clientHistory:[];
-      local=appointments.map(a=>{
-        const history=histories.find(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
-        const client=clients.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||phoneCandidates(c).includes(phone))||{};
-        const matchedPhone=[a.phone,history.phone,client.phone].find(v=>digits(v)===phone); return {...a,name:a.name||history.name||client.name||'',phone:matchedPhone||a.phone||history.phone||client.phone||''};
-      }).filter(a=>phoneCandidates(a).includes(phone)||histories.some(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token))&&phoneCandidates(h).includes(phone)));
-      histories.filter(h=>phoneCandidates(h).includes(phone)).forEach(h=>{
-        const exists=local.some(a=>(h.appointmentId&&String(a.id||'')===String(h.appointmentId))||(h.token&&String(a.token||'')===String(h.token)));
-        if(!exists)local.push({...h,id:h.appointmentId||h.id,status:'completed',date:h.realizedDate||h.completedAt||'',time:'',phone:h.phone,service:h.service,name:h.name});
-      });
-    }catch(error){console.warn('Histórico local indisponível:',error);}
-    const unique=new Map();
-    [...remote,...local].filter(a=>a&&phoneCandidates(a).includes(phone)).forEach(a=>{
-      const key=String(a.id||a.token||[dateValue(a),a.time,phone].join('|'));
-      unique.set(key,{...(unique.get(key)||{}),...a});
+    }catch(error){apiError=error;console.warn('Consulta por WhatsApp:',error);}
+    const localAppointments=Array.isArray(state?.appointments)?state.appointments:[];
+    const clients=[...(Array.isArray(state?.clients)?state.clients:[]),...(Array.isArray(state?.clientDirectory)?state.clientDirectory:[])];
+    const histories=Array.isArray(state?.clientHistory)?state.clientHistory:[];
+    const local=[];
+    localAppointments.forEach(a=>{
+      const linkedHistory=histories.find(h=>(a.id&&String(h.appointmentId||h.appointment_id||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
+      const id=String(a.clientId||a.client_id||a.customerId||a.customer_id||'');
+      const byId=clients.find(c=>id&&String(c.id||c.clientId||c.client_id||'')===id);
+      const byName=clients.filter(c=>a.name&&String(c.name||c.fullName||c.full_name||'').trim().toLocaleLowerCase('pt-BR')===String(a.name).trim().toLocaleLowerCase('pt-BR'));
+      const byPhone=clients.filter(c=>phoneOf(c)===phone);
+      const client=byId||(byName.length===1?byName[0]:null)||(byPhone.length===1?byPhone[0]:{});
+      const matchedPhone=[a.phone,a.whatsapp,a.telefone,linkedHistory.phone,client.phone,client.whatsapp,client.telefone,client.mobile].find(v=>digits(v)===phone);
+      if(matchedPhone)local.push({...a,name:a.name||linkedHistory.name||client.name||client.fullName||client.full_name||'Cliente',phone:matchedPhone,service:a.service||linkedHistory.service||'',date:a.date||linkedHistory.realizedDate||linkedHistory.completedAt||'',time:a.time||linkedHistory.time||''});
     });
-    const rows=[...unique.values()].sort((a,b)=>(dateValue(b)+' '+String(b.time||'')).localeCompare(dateValue(a)+' '+String(a.time||'')));
+    histories.filter(h=>phoneOf(h)===phone).forEach(h=>{
+      const key=String(h.appointmentId||h.id||h.token||'');
+      const exists=local.some(a=>String(a.id||a.token||'')===key)||remote.some(a=>String(a.id||a.token||'')===key);
+      if(!exists)local.push({...h,id:h.appointmentId||h.id,phone:h.phone,status:'completed',date:h.realizedDate||h.completedAt||h.date||'',time:h.time||''});
+    });
+    const merged=new Map();
+    [...remote,...local].filter(a=>a&&phoneOf(a)===phone).forEach(a=>{
+      const key=String(a.id||a.token||[isoDate(a),a.time||'',phone,a.service||''].join('|'));
+      merged.set(key,{...(merged.get(key)||{}),...a});
+    });
+    const rows=[...merged.values()].sort((a,b)=>(isoDate(b)+' '+String(b.time||'')).localeCompare(isoDate(a)+' '+String(a.time||'')));
     if(!rows.length){
-      const msg=apiError?'Não foi possível concluir a consulta online. Confira sua conexão e tente novamente.':'Não encontramos agendamentos vinculados a esse WhatsApp. Confira se a Renata cadastrou exatamente esse número no perfil da cliente ou no agendamento.';
-      box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><b class="block mb-1">Nenhum registro encontrado.</b>'+esc(msg)+'</div>';return;
+      box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><b class="block mb-1">Nenhum registro encontrado.</b>'+esc(apiError?'Não foi possível consultar agora. Confira a conexão e tente novamente.':'Confira se a Renata cadastrou esse mesmo WhatsApp no perfil da cliente ou no agendamento.')+'</div>';
+      return;
     }
-    const today=new Date();today.setHours(0,0,0,0);
-    const upcoming=[],history=[];
-    rows.forEach(a=>{const d=dateValue(a);const dt=d?new Date(d+'T00:00:00'):null;if(dt&&dt>=today&&!['completed','cancelled','canceled','rejected'].includes(String(a.status||'').toLowerCase()))upcoming.push(a);else history.push(a);});
+    const upcoming=rows.filter(a=>!['completed','cancelled','canceled','rejected','declined','recusado','cancelado'].includes(statusKey(a.status))&&isoDate(a)>=new Date().toLocaleDateString('en-CA'));
+    const history=rows.filter(a=>!upcoming.includes(a));
     const card=a=>{
-      const rawDate=dateValue(a),date=/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)?rawDate.split('-').reverse().join('/'):(rawDate||'Data não informada');
-      const status=labels[String(a.status||'pending').toLowerCase()]||'Em acompanhamento';
-      const end=a.endTime||((a.time&&Number(a.duration)>0&&typeof endAt==='function')?endAt(a.time,Number(a.duration)):'');
-      return '<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">'+esc(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+esc(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+esc(status)+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+esc(date)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+esc(a.time||'Não informado')+(end?' às '+esc(end):'')+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>'+esc(typeof formatMoneyAmount==='function'?formatMoneyAmount(a.price):'—')+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+esc(a.phone||phone)+'</b></div></div>'+(a.note?'<p class="text-xs text-nude-700"><b>Observações:</b> '+esc(a.note)+'</p>':'')+'</article>';
+      const status=statusKey(a.status);
+      const date=displayDate(isoDate(a));
+      const time=a.time?esc(a.time)+(a.endTime?' às '+esc(a.endTime):''):'Horário não informado';
+      const isDone=status==='completed';
+      const title=isDone?'Você realizou '+(a.service||'um procedimento'):(a.service||'Procedimento não informado');
+      return '<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between items-start gap-2"><div class="min-w-0"><p class="text-[10px] uppercase font-bold tracking-wider text-rose-600">'+esc(a.name||'Seu agendamento')+'</p><h4 class="font-serif text-lg font-bold text-nude-900">'+esc(title)+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+esc(labels[status]||'Em acompanhamento')+'</span></div><div class="grid grid-cols-2 gap-3 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+esc(date)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+time+'</b></div></div>'+(a.note?'<p class="text-xs text-nude-700"><b>Observações:</b> '+esc(a.note)+'</p>':'')+'</article>';
     };
-    box.innerHTML=(upcoming.length?'<section class="space-y-3"><h3 class="font-serif text-lg font-bold text-nude-900">Próximos agendamentos</h3>'+upcoming.map(card).join('')+'</section>':'')+(history.length?'<section class="space-y-3 mt-5"><h3 class="font-serif text-lg font-bold text-nude-900">Histórico de agendamentos</h3><p class="text-xs text-nude-700">Atendimentos anteriores, realizados, cancelados ou recusados.</p>'+history.map(card).join('')+'</section>':'');
+    box.innerHTML=(upcoming.length?'<section class="space-y-3"><h3 class="font-serif text-lg font-bold text-nude-900">Seus agendamentos</h3>'+upcoming.map(card).join('')+'</section>':'')+(history.length?'<section class="space-y-3 '+(upcoming.length?'mt-5':'')+'"><h3 class="font-serif text-lg font-bold text-nude-900">Seu histórico</h3><p class="text-xs text-nude-700">Atendimentos anteriores, cancelamentos e solicitações recusadas.</p>'+history.map(card).join('')+'</section>':'');
   };
 })();
 </script>
