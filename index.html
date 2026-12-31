@@ -3621,22 +3621,27 @@ window.renataReopenCompleted=function(id){
   const digits=v=>String(v||'').replace(/\\D/g,'');
   const key=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function repairRecords(previous){
-    if(!window.state||!Array.isArray(state.appointments))return;
+    if(!window.state||!Array.isArray(state.appointments))return false;
     const old=Array.isArray(previous)?previous:[];
     const clients=[...(Array.isArray(state.clients)?state.clients:[]),...(Array.isArray(state.clientDirectory)?state.clientDirectory:[])];
+    const missing=v=>{const s=key(v);return !s||['cliente','nome nao informado','cliente sem nome','procedimento','procedimento nao informado','a definir'].includes(s);};
+    let changed=false;
     state.appointments.forEach(a=>{
       if(!a||typeof a!=='object')return;
       const prior=old.find(x=>String(x.id||'')===String(a.id||'')||(a.token&&String(x.token||'')===String(a.token)));
       const phone=digits(a.phone)||digits(prior&&prior.phone);
-      const client=clients.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||(phone&&digits(c.phone)===phone)||(key(c.name)&&key(c.name)===key(a.name||prior&&prior.name)));
+      const client=clients.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||(phone&&digits(c.phone)===phone)||(!missing(a.name)&&key(c.name)===key(a.name))||(prior&&!missing(prior.name)&&key(c.name)===key(prior.name)));
       ['name','phone','service','serviceId','date','time','endTime','token','duration','price'].forEach(field=>{
-        if((a[field]===undefined||a[field]===null||String(a[field]).trim()==='')&&prior&&prior[field]!==undefined&&prior[field]!==null&&String(prior[field]).trim()!=='')a[field]=prior[field];
+        const empty=field==='name'?missing(a[field]):field==='service'?missing(a[field]):(a[field]===undefined||a[field]===null||String(a[field]).trim()==='');
+        const priorValue=prior&&prior[field];
+        if(empty&&priorValue!==undefined&&priorValue!==null&&String(priorValue).trim()!==''&&!(field==='name'&&missing(priorValue))&&!(field==='service'&&missing(priorValue))){a[field]=priorValue;changed=true;}
       });
-      if((!a.name||!String(a.name).trim())&&client&&client.name)a.name=client.name;
-      if(!digits(a.phone)&&client&&client.phone)a.phone=client.phone;
-      if((!a.service||!String(a.service).trim())&&client&&client.service)a.service=client.service;
-      if(!Array.isArray(a.payments))a.payments=[];
+      if(missing(a.name)&&client&&client.name&&!missing(client.name)){a.name=String(client.name).trim();changed=true;}
+      if(!digits(a.phone)&&client&&digits(client.phone)){a.phone=String(client.phone);changed=true;}
+      if(missing(a.service)&&client&&client.service&&!missing(client.service)){a.service=String(client.service).trim();changed=true;}
+      if(!Array.isArray(a.payments)){a.payments=[];changed=true;}
     });
+    return changed;
   }
   const refresh=window.refreshRemoteState;
   if(typeof refresh==='function'&&!refresh.__renataRecordGuard){
