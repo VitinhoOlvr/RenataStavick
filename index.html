@@ -3618,8 +3618,8 @@ window.renataReopenCompleted=function(id){
 (function(){
   if(window.__renataFinalRecordConsistency)return;
   window.__renataFinalRecordConsistency=true;
-  const digits=v=>String(v||'').replace(/\\D/g,'');
-  const key=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const digits=v=>String(v||'').replace(/\D/g,'');
+  const key=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function repairRecords(previous){
     if(!window.state||!Array.isArray(state.appointments))return false;
     const old=Array.isArray(previous)?previous:[];
@@ -3648,8 +3648,10 @@ window.renataReopenCompleted=function(id){
     const wrapped=async function(){
       const previous=(window.state&&Array.isArray(state.appointments))?state.appointments.map(a=>({...a})):[];
       const result=await refresh.apply(this,arguments);
-      repairRecords(previous);
+      const repaired=repairRecords(previous);
       try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){console.warn('Cache local não atualizado',e);}
+      if(repaired&&adminToken&&isAdminLoggedIn&&typeof persistAdminState==='function')await persistAdminState();
+      if(repaired&&isAdminLoggedIn){if(typeof renderAdmin==='function')renderAdmin();if(typeof renderFinance==='function')renderFinance();}
       return result;
     };
     wrapped.__renataRecordGuard=true;window.refreshRemoteState=wrapped;
