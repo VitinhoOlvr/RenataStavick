@@ -942,15 +942,31 @@ function mergeRenataServices(remoteServices) {
   }));
 }
 
+function mergeAppointmentRecords(remoteAppointments, localAppointments) {
+  const localById = new Map((Array.isArray(localAppointments) ? localAppointments : []).filter(a => a && a.id != null).map(a => [String(a.id), a]));
+  return (Array.isArray(remoteAppointments) ? remoteAppointments : []).map(remote => {
+    if (!remote || typeof remote !== 'object') return remote;
+    const local = localById.get(String(remote.id));
+    if (!local) return { ...remote, payments: Array.isArray(remote.payments) ? remote.payments : [] };
+    const merged = { ...local, ...remote };
+    ['name','phone','service','serviceId','date','time','endTime','token'].forEach(key => {
+      if ((merged[key] == null || String(merged[key]).trim() === '') && local[key] != null) merged[key] = local[key];
+    });
+    if (!Array.isArray(merged.payments)) merged.payments = Array.isArray(local.payments) ? local.payments : [];
+    return merged;
+  });
+}
+
 async function refreshRemoteState(asAdmin = false) {
+  const localAppointments = Array.isArray(state.appointments) ? state.appointments.map(a => ({ ...a })) : [];
   const result = await renataApi(asAdmin ? 'get-admin' : 'get-public');
   if (!result.state) return false;
   if (asAdmin) {
-    state = { ...result.state, services: mergeRenataServices(result.state.services), appointments: Array.isArray(result.state.appointments) ? result.state.appointments : [], manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [], clients: Array.isArray(result.state.clients) ? result.state.clients : [] };
+    state = { ...result.state, services: mergeRenataServices(result.state.services), appointments: mergeAppointmentRecords(result.state.appointments, localAppointments), manualBlocks: Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [], clientHistory: Array.isArray(result.state.clientHistory) ? result.state.clientHistory : [], clients: Array.isArray(result.state.clients) ? result.state.clients : [] };
   } else {
     if (Array.isArray(result.state.services) && result.state.services.length) state.services = mergeRenataServices(result.state.services);
     else state.services = mergeRenataServices(state.services);
-    state.appointments = Array.isArray(result.state.appointments) ? result.state.appointments : [];
+    state.appointments = mergeAppointmentRecords(result.state.appointments, localAppointments);
     state.manualBlocks = Array.isArray(result.state.manualBlocks) ? result.state.manualBlocks : [];
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -958,10 +974,11 @@ async function refreshRemoteState(asAdmin = false) {
 }
 
 function persistAdminState() {
-  if (!adminToken || !isAdminLoggedIn) return;
+  if (!adminToken || !isAdminLoggedIn) return saveQueue;
   const snapshot = JSON.parse(JSON.stringify(state));
   saveQueue = saveQueue.then(() => renataApi('save-admin', { state: snapshot }))
     .catch(error => { console.error('Falha ao sincronizar agenda:', error); showToast('Não foi possível sincronizar. Verifique a conexão.'); });
+  return saveQueue;
 }
 
 function subscribeRenataRealtime() {
@@ -1033,7 +1050,7 @@ function loadState() {
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  persistAdminState();
+  return persistAdminState();
 }
 
 function formatMoney(val) {
