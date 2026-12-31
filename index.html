@@ -4716,7 +4716,7 @@ window.renataReopenCompleted=function(id){
   if(window.__renataPhoneLookupFinalV2)return;
   window.__renataPhoneLookupFinalV2=true;
   const digits=value=>{
-    let d=String(value??'').replace(/\\D/g,'');
+    let d=String(value??'').replace(/\D/g,'');
     if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);
     return d;
   };
@@ -4734,7 +4734,7 @@ window.renataReopenCompleted=function(id){
     const box=document.getElementById('lookupResultContainer');
     if(!field||!box)return;
     const phone=digits(field.value);
-    if(!/^\\d{11}$/.test(phone)||!phone.startsWith('11')){
+    if(!/^\d{11}$/.test(phone)||!phone.startsWith('11')){
       box.innerHTML='<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Digite o WhatsApp com DDD 11 e os 9 números. Exemplo: 11999999999.</div>';
       field.focus();
       return;
