@@ -4420,55 +4420,72 @@ window.renataReopenCompleted=function(id){
 (function(){
   const arr=v=>Array.isArray(v)?v:[];
   const money=v=>typeof formatMoneyAmount==='function'?formatMoneyAmount(v):Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const digits=v=>String(v||'').replace(/\D/g,'');
+  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
   const dateOf=v=>{
     const raw=String(v||'').trim();
-    const iso=raw.match(/^(\d{4}-\d{2}-\d{2})/);
-    if(iso)return iso[1];
-    const br=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-    if(br)return br[3]+'-'+br[2]+'-'+br[1];
-    if(raw){const d=new Date(raw);if(!Number.isNaN(d.getTime()))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+    if(!raw)return '';
+    const iso=raw.match(/^(\d{4}-\d{2}-\d{2})/);if(iso)return iso[1];
+    const br=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(br)return br[3]+'-'+br[2]+'-'+br[1];
+    const d=new Date(raw);if(!Number.isNaN(d.getTime()))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     return '';
   };
   window.renderFinance=function(){
     const field=document.getElementById('financeMonth');
-    if(!field||!window.state)return;
+    if(!field||typeof state==='undefined')return;
     if(!field.value){const d=new Date();field.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
-    const month=field.value,appointments=arr(state.appointments),records=[],seen=new Set();
-    const add=(p,a)=>{
-      const amount=Math.max(0,Number(p&& (p.amount??p.valor??p.value))||0);
+    const month=field.value,appointments=arr(state.appointments),history=arr(state.clientHistory),services=arr(state.services);
+    const historyFor=a=>history.find(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
+    const serviceFor=(a,h)=>{
+      const id=String(a.serviceId||h.serviceId||'');
+      let found=id?services.find(x=>String(x.id)===id):null;
+      const name=a.service||h.service||'';
+      if(!found&&name)found=services.find(x=>norm(x.name)===norm(name));
+      return found||{};
+    };
+    const records=[],seen=new Set();
+    const add=(p,a,kind)=>{
+      const amount=Math.max(0,Number(p&&(p.amount??p.valor??p.value))||0);
       const date=dateOf(p&&(p.paidAt||p.paid_at||p.paymentDate||p.date||p.createdAt||p.created_at));
       if(!amount||!date)return;
-      const id=String(p.id||p.paymentId||[a&&a.id||p.appointmentId||'',date,amount,p.type||p.tipo||''].join('|'));
+      const id=String(p.id||p.paymentId||[a&&a.id||p.appointmentId||'',date,amount,p.type||p.tipo||kind||''].join('|'));
       if(seen.has(id))return;seen.add(id);
-      records.push({appointmentId:String(a&&a.id||p.appointmentId||''),name:p.name||p.clientName||p.nome||a&&a.name||'Cliente sem nome',service:p.service||p.procedure||p.procedimento||a&&a.service||'Procedimento não informado',phone:p.phone||a&&a.phone||'',date,amount,type:p.type||p.tipo||'complement'});
+      const h=a?historyFor(a):{};
+      records.push({appointmentId:String(a&&a.id||p.appointmentId||''),name:p.name||p.clientName||p.nome||a&&a.name||h.name||'Cliente sem nome',service:p.service||p.procedure||p.procedimento||a&&a.service||h.service||'Procedimento não informado',date,amount,type:kind||p.type||p.tipo||'complement'});
     };
     appointments.forEach(a=>{
       if(!a||['rejected','cancelled'].includes(String(a.status||'').toLowerCase()))return;
-      arr(a.payments).forEach(p=>add(p,a));
-      if(!arr(a.payments).length&&a.depositStatus==='approved'&&Number(a.depositAmount)>0)
-        add({id:String(a.id)+'_legacy_deposit',amount:a.depositAmount,date:a.depositApprovedAt||a.createdAt,type:a.paymentChoice==='full'?'full':'deposit'},a);
-      if(!arr(a.payments).length&&a.status==='completed'&&a.paymentStatus==='paid'&&Number(a.price)>0&&a.depositStatus!=='approved')
-        add({id:String(a.id)+'_legacy_full',amount:a.price,date:a.realizedDate||a.completedAt||a.concluido_em||a.date,type:'full'},a);
+      const h=historyFor(a),service=serviceFor(a,h),payments=arr(a.payments);
+      payments.forEach(p=>add(p,a,p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'));
+      if(!payments.length&&a.depositStatus==='approved'&&Number(a.depositAmount)>0)
+        add({id:String(a.id)+'_legacy_deposit',amount:a.depositAmount,date:a.depositApprovedAt||a.createdAt||a.date,type:'deposit'},a,'deposit');
+      if(!payments.length&&a.status==='completed'){
+        const amount=Math.max(0,Number(a.price)||Number(service.price)||0);
+        const date=dateOf(a.realizedDate||a.completedAt||a.concluido_em||h.realizedDate||h.completedAt||a.date||h.date);
+        if(amount&&date)add({id:String(a.id)+'_completed_estimate',amount,date,type:'completed'},a,'completed');
+      }
     });
-    // Compatibilidade com instalações antigas que guardavam lançamentos fora do agendamento.
-    [state.financePayments,state.paymentHistory,state.payments].forEach(list=>arr(list).forEach(p=>add(p,null)));
+    [state.financePayments,state.paymentHistory,state.payments].forEach(list=>arr(list).forEach(p=>add(p,null,p.type||p.tipo||'complement')));
     const selected=records.filter(p=>p.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
-    const received=selected.reduce((n,p)=>n+p.amount,0);
-    const monthAppointments=appointments.filter(a=>!['rejected','cancelled'].includes(String(a.status||'').toLowerCase())&&String(a.date||'').startsWith(month));
-    const expected=monthAppointments.reduce((n,a)=>n+Math.max(0,Number(a.price)||0),0);
+    const paid=selected.filter(p=>p.type!=='completed');
+    const estimated=selected.filter(p=>p.type==='completed');
+    const received=paid.reduce((n,p)=>n+p.amount,0),estimatedTotal=estimated.reduce((n,p)=>n+p.amount,0);
     const paidById=new Map();
-    records.forEach(p=>{if(p.appointmentId)paidById.set(p.appointmentId,(paidById.get(p.appointmentId)||0)+p.amount);});
-    const due=monthAppointments.map(a=>({a,balance:Math.max(0,Math.round((Number(a.price||0)-(paidById.get(String(a.id))||0))*100)/100)})).filter(x=>x.balance>.009&&Number(x.a.price)>0);
-    const sum=types=>selected.filter(p=>types.includes(String(p.type).toLowerCase())).reduce((n,p)=>n+p.amount,0);
+    records.filter(p=>p.type!=='completed').forEach(p=>{if(p.appointmentId)paidById.set(p.appointmentId,(paidById.get(p.appointmentId)||0)+p.amount);});
+    const monthAppointments=appointments.filter(a=>!['rejected','cancelled'].includes(String(a.status||'').toLowerCase())&&String(a.date||'').startsWith(month));
+    const due=monthAppointments.map(a=>{
+      const h=historyFor(a),service=serviceFor(a,h),price=Math.max(0,Number(a.price)||Number(service.price)||0);
+      return {a,balance:Math.max(0,Math.round((price-(paidById.get(String(a.id))||0))*100)/100)};
+    }).filter(x=>x.balance>.009&&Number(x.a.price||serviceFor(x.a,historyFor(x.a)).price)>0&&x.a.status!=='completed');
+    const sum=types=>paid.filter(p=>types.includes(norm(p.type))).reduce((n,p)=>n+p.amount,0);
     const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
-    set('financeMonthTotal',money(received));
-    set('financeMonthCount',money(expected)+' previstos • '+money(received)+' recebidos • '+money(due.reduce((n,x)=>n+x.balance,0))+' pendentes');
+    const total=received+estimatedTotal;
+    set('financeMonthTotal',money(total));
+    set('financeMonthCount',money(received)+' recebidos • '+money(estimatedTotal)+' estimados em atendimentos realizados • '+money(due.reduce((n,x)=>n+x.balance,0))+' pendentes');
     set('financeDeposits',money(sum(['deposit','entrada'])));
     set('financeFull',money(sum(['full','integral'])));
     set('financeComplements',money(sum(['complement','completed','complemento'])));
-    set('financeCompleted',String(monthAppointments.filter(a=>a.status==='completed').length));
-    set('financeExpectedTotal',money(expected));
-    set('financeOutstandingTotal',money(due.reduce((n,x)=>n+x.balance,0)));
+    set('financeCompleted',String(appointments.filter(a=>a.status==='completed'&&dateOf(a.realizedDate||a.completedAt||a.concluido_em||a.date).startsWith(month)).length));
     const weeks=document.getElementById('financeWeeks');
     if(weeks){
       const [y,m]=month.split('-').map(Number),offset=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate(),max=Math.floor((last-1+offset)/7)+1,groups=new Map();
@@ -4477,11 +4494,14 @@ window.renataReopenCompleted=function(id){
     }
     const details=document.getElementById('financePayments');
     if(details){
-      const paidHtml=selected.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name)+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service)+' • '+p.date.split('-').reverse().join('/')+' • '+escapeHtml(p.phone||'WhatsApp não informado')+'</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">'+money(p.amount)+'</b><p class="text-[10px] text-nude-600">Recebido • '+escapeHtml(p.type)+'</p></div></div>').join('');
-      const dueHtml=due.map(({a,balance})=>'<div class="maintenance-card border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||'Procedimento não informado')+' • '+String(a.date||'').split('-').reverse().join('/')+' • '+escapeHtml(a.time||'')+' • '+escapeHtml(a.phone||'WhatsApp não informado')+'</p></div><b class="text-xs text-amber-700">Pendente: '+money(balance)+'</b></div>').join('');
-      details.innerHTML='<h5 class="text-xs font-bold text-nude-900">Pagamentos recebidos</h5>'+(paidHtml||'<p class="text-xs text-nude-600">Nenhum pagamento confirmado neste mês.</p>')+'<h5 class="text-xs font-bold text-nude-900 pt-3">Valores previstos / pendentes (não contabilizados como recebidos)</h5>'+(dueHtml||'<p class="text-xs text-nude-600">Nenhum valor pendente neste mês.</p>');
+      const paidHtml=paid.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name)+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service)+' • '+p.date.split('-').reverse().join('/')+'</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">'+money(p.amount)+'</b><p class="text-[10px] text-nude-600">Recebido • '+escapeHtml(p.type)+'</p></div></div>').join('');
+      const estimateHtml=estimated.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name)+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service)+' • '+p.date.split('-').reverse().join('/')+'</p></div><div class="sm:text-right"><b class="text-xs text-amber-700">'+money(p.amount)+'</b><p class="text-[10px] text-nude-600">Realizado • estimado pela tabela atual</p></div></div>').join('');
+      const dueHtml=due.map(({a,balance})=>'<div class="maintenance-card border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||historyFor(a).service||'Procedimento não informado')+' • '+String(a.date||'').split('-').reverse().join('/')+' • '+escapeHtml(a.time||'')+'</p></div><b class="text-xs text-amber-700">Pendente: '+money(balance)+'</b></div>').join('');
+      details.innerHTML='<h5 class="text-xs font-bold text-nude-900">Pagamentos recebidos</h5>'+(paidHtml||'<p class="text-xs text-nude-600">Nenhum pagamento confirmado neste mês.</p>')+'<h5 class="text-xs font-bold text-nude-900 pt-3">Atendimentos realizados (estimativa)</h5>'+(estimateHtml||'<p class="text-xs text-nude-600">Nenhum atendimento realizado neste mês.</p>')+'<h5 class="text-xs font-bold text-nude-900 pt-3">Valores pendentes</h5>'+(dueHtml||'<p class="text-xs text-nude-600">Nenhum valor pendente neste mês.</p>');
     }
   };
+  const totalLabel=document.querySelector('#financeMonthTotal')?.parentElement?.querySelector('p');
+  if(totalLabel)totalLabel.textContent='Total apurado no mês';
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.renderFinance());else window.renderFinance();
 })();
 </script>
