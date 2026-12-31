@@ -1002,7 +1002,7 @@ function persistAdminState() {
   if (!adminToken || !isAdminLoggedIn) return saveQueue;
   const snapshot = JSON.parse(JSON.stringify(state));
   saveQueue = saveQueue.then(() => renataApi('save-admin', { state: snapshot }))
-    .catch(error => { console.error('Falha ao sincronizar agenda:', error); showToast('Não foi possível sincronizar. Verifique a conexão.'); });
+    .catch(error => { console.error('Falha ao sincronizar agenda:', error); showToast('Não foi possível sincronizar. Verifique a conexão.'); throw error; });
   return saveQueue;
 }
 
@@ -4055,6 +4055,12 @@ window.renataReopenCompleted=function(id){
     state.appointments.forEach(a=>{
       if(!a||typeof a!=='object')return;
       const history=state.clientHistory.find(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
+      if(!a.serviceId&&history.serviceId){a.serviceId=history.serviceId;changed=true;}
+      if(!Array.isArray(a.serviceIds)||!a.serviceIds.length){
+        const historicalIds=arr(history.serviceIds);
+        if(historicalIds.length){a.serviceIds=historicalIds;changed=true;}
+        else if(history.serviceId){a.serviceIds=[history.serviceId];changed=true;}
+      }
       const phone=digits(a.phone)||digits(history.phone);
       const directory=[...state.clientDirectory,...state.clients];
       const client=directory.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||(phone&&digits(c.phone)===phone)||(!blank(a.name)&&norm(c.name)===norm(a.name))||(!blank(history.name)&&norm(c.name)===norm(history.name)))||{};
@@ -4066,19 +4072,23 @@ window.renataReopenCompleted=function(id){
       fill('name',history.name||client.name);
       fill('phone',history.phone||client.phone);
       fill('service',history.service||client.service);
+      const ids=arr(a.serviceIds).length?a.serviceIds:(a.serviceId?[a.serviceId]:[]);
+      const found=ids.map(id=>state.services.find(s=>String(s.id)===String(id))).filter(Boolean);
       if(blank(a.service)){
-        const ids=arr(a.serviceIds).length?a.serviceIds:(a.serviceId?[a.serviceId]:[]);
-        const found=ids.map(id=>state.services.find(s=>String(s.id)===String(id))).filter(Boolean);
-        if(found.length){a.service=found.map(s=>s.name).filter(Boolean).join(' + ');changed=true;}
-        else if(a.serviceName){a.service=a.serviceName;changed=true;}
+        const historicalName=history.service||a.serviceName;
+        if(!blank(historicalName)){a.service=historicalName;changed=true;}
+        else if(found.length){a.service=found.map(s=>s.name).filter(Boolean).join(' + ');changed=true;}
       }
       if(!Number(a.duration)||Number(a.duration)<=0){
-        const svc=state.services.find(s=>String(s.id)===String(a.serviceId))||state.services.find(s=>norm(s.name)===norm(a.service));
-        if(svc&&Number(svc.duration)>0){a.duration=Number(svc.duration);changed=true;}
+        const duration=found.reduce((sum,s)=>sum+(Number(s.duration)||0),0);
+        if(duration>0){a.duration=duration;changed=true;}
+        else {const svc=state.services.find(s=>norm(s.name)===norm(a.service));if(svc&&Number(svc.duration)>0){a.duration=Number(svc.duration);changed=true;}}
       }
       if((!Number(a.price)||Number(a.price)<=0)&&!a.priceManuallySet){
-        const svc=state.services.find(s=>String(s.id)===String(a.serviceId))||state.services.find(s=>norm(s.name)===norm(a.service));
-        if(svc&&Number(svc.price)>0){a.price=Number(svc.price);a.priceSource='catalog_recovered';changed=true;}
+        const total=found.reduce((sum,s)=>sum+(Number(s.price)||0),0);
+        const svc=state.services.find(s=>norm(s.name)===norm(a.service));
+        const recovered=total>0?total:(Number(svc&&svc.price)||0);
+        if(recovered>0){a.price=recovered;a.priceSource='catalog_recovered';changed=true;}
       }
       if(!a.endTime&&a.time&&Number(a.duration)>0){a.endTime=minutesToTime(timeToMinutes(a.time)+Number(a.duration));changed=true;}
       if(!Array.isArray(a.payments)){a.payments=[];changed=true;}
@@ -4292,7 +4302,7 @@ window.renataReopenCompleted=function(id){
     const statuses=['pending','confirmed','completed','cancelled'];
     const status=prompt('Status: pending, confirmed, completed ou cancelled',statuses.includes(a.status)?a.status:'confirmed');if(status===null)return;
     const note=prompt('Observações:',a.note||'');if(note===null)return;
-    if(!name.trim()||!service.trim()||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)||!Number.isFinite(duration)||duration<1||!Number.isFinite(price)||price<0||!statuses.includes(status)){showToast('Confira os dados informados.');return;}
+    if(!name.trim()||!service.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!Number.isFinite(duration)||duration<1||!Number.isFinite(price)||price<0||!statuses.includes(status)){showToast('Confira os dados informados.');return;}
     const start=timeToMinutes(time),end=start+duration;
     const conflict=arr(state.appointments).some(b=>String(b.id)!==String(a.id)&&active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
     if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
@@ -4319,7 +4329,7 @@ window.renataReopenCompleted=function(id){
         const key=String(a.id||a.token||[a.date,a.time,phone].join('|'));
         map.set(key,{...(map.get(key)||{}),...a});
       });
-      const rows=[...map.values()].filter(active).sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
+      const rows=[...map.values()].sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
       if(!rows.length)throw new Error('Nenhum agendamento ativo encontrado para esse WhatsApp.');
       const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado',cancelled:'Cancelado',rejected:'Recusado'};
       box.innerHTML=rows.map(a=>'<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">'+escapeHtml(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+escapeHtml(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+(labels[a.status]||'Agendamento')+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+escapeHtml(String(a.date||'').split('-').reverse().join('/')||'Não informada')+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+escapeHtml(a.time||'--:--')+' às '+escapeHtml(a.endTime||endAt(a.time||'00:00',Number(a.duration)||60))+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>'+money(a.price)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+escapeHtml(a.phone||'')+'</b></div></div></article>').join('');
@@ -4362,7 +4372,13 @@ window.renataReopenCompleted=function(id){
     set('financeComplements',money(sumType(['complement','completed'])));
     set('financeCompleted',String(appointments.filter(a=>a.status==='completed').length));
     const weeks=document.getElementById('financeWeeks');
-    if(weeks){const [y,m]=month.split('-').map(Number),offset=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate(),groups=new Map();selected.forEach(p=>{const day=Number(p.date.slice(8,10)),w=Math.floor((day-1+offset)/7)+1;groups.set(w,(groups.get(w)||0)+p.amount);});const max=Math.floor((last-1+offset)/7)+1;weeks.innerHTML=Array.from({length:max},(_,i)=>{const w=i+1,start=Math.max(1,(w-1)*7+1-offset),end=Math.min(last,w*7-offset);return '<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana '+w+' • '+String(start).padStart(2,'0')+'–'+String(end).padStart(2,'0')+'</span><b>'+money(groups.get(w)||0)+'</b></div>';}).join('');}
+    if(weeks){
+      const [y,m]=month.split('-').map(Number),offset=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate(),forecast=new Map(),receivedByWeek=new Map();
+      appointments.forEach(a=>{const day=Number(String(a.date).slice(8,10)),w=Math.floor((day-1+offset)/7)+1;forecast.set(w,(forecast.get(w)||0)+Math.max(0,Number(a.price)||0));});
+      selected.forEach(p=>{const day=Number(p.date.slice(8,10)),w=Math.floor((day-1+offset)/7)+1;receivedByWeek.set(w,(receivedByWeek.get(w)||0)+p.amount);});
+      const max=Math.floor((last-1+offset)/7)+1;
+      weeks.innerHTML=Array.from({length:max},(_,i)=>{const w=i+1,start=Math.max(1,(w-1)*7+1-offset),end=Math.min(last,w*7-offset);return '<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana '+w+' • '+String(start).padStart(2,'0')+'–'+String(end).padStart(2,'0')+'</span><span class="block text-[10px] text-nude-700">Previsto: '+money(forecast.get(w)||0)+'</span><b>Recebido: '+money(receivedByWeek.get(w)||0)+'</b></div>';}).join('');
+    }
     const details=document.getElementById('financePayments');
     if(details){
       const paidHtml=selected.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name)+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service)+' • '+p.date.split('-').reverse().join('/')+' • '+escapeHtml(p.phone||'WhatsApp não informado')+'</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">'+money(p.amount)+'</b><p class="text-[10px] text-nude-600">Recebido • '+escapeHtml(p.type)+'</p></div></div>').join('');
