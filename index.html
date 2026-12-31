@@ -4746,7 +4746,7 @@ window.renataReopenCompleted=function(id){
       local=appointments.map(a=>{
         const history=histories.find(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
         const client=clients.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||phoneCandidates(c).includes(phone))||{};
-        return {...a,name:a.name||history.name||client.name||'',phone:a.phone||history.phone||client.phone||''};
+        const matchedPhone=[a.phone,history.phone,client.phone].find(v=>digits(v)===phone); return {...a,name:a.name||history.name||client.name||'',phone:matchedPhone||a.phone||history.phone||client.phone||''};
       }).filter(a=>phoneCandidates(a).includes(phone)||histories.some(h=>(a.id&&String(h.appointmentId||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token))&&phoneCandidates(h).includes(phone)));
       histories.filter(h=>phoneCandidates(h).includes(phone)).forEach(h=>{
         const exists=local.some(a=>(h.appointmentId&&String(a.id||'')===String(h.appointmentId))||(h.token&&String(a.token||'')===String(h.token)));
