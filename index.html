@@ -4604,5 +4604,47 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- CONSULTA FINAL: busca por WhatsApp 11 e combina registros do servidor e painel sem duplicar. -->
+<script id="renata-phone-lookup-final">
+(function(){
+  const digits=v=>String(v||'').replace(/\\D/g,'').replace(/^55(?=11\\d{9}$)/,'');
+  const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  window.lookupBooking=async function(){
+    const field=document.getElementById('lookupTokenInput');
+    const box=document.getElementById('lookupResultContainer');
+    if(!field||!box)return;
+    const raw=String(field.value||'').trim();
+    const phone=digits(raw);
+    if(!/^11\\d{9}$/.test(phone)){
+      box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';
+      field.focus();return;
+    }
+    box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
+    try{
+      const result=await renataApi('lookup-phone',{lookupPhone:phone});
+      const remote=Array.isArray(result?.appointments)?result.appointments:(result?.appointment?[result.appointment]:[]);
+      const local=Array.isArray(state?.appointments)?state.appointments.filter(a=>digits(a.phone)===phone):[];
+      const merged=new Map();
+      [...remote,...local].filter(a=>a&&digits(a.phone)===phone).forEach(a=>{
+        const key=String(a.id||a.token||[a.date,a.time,phone].join('|'));
+        merged.set(key,{...(merged.get(key)||{}),...a});
+      });
+      const rows=[...merged.values()].filter(a=>!['cancelled','rejected'].includes(String(a.status||'').toLowerCase()))
+        .sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
+      if(!rows.length)throw new Error('Não encontramos agendamentos ativos para esse WhatsApp. Confira o número ou fale diretamente com a Renata.');
+      const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado'};
+      box.innerHTML=rows.map(a=>{
+        const date=String(a.date||'').includes('-')?String(a.date).split('-').reverse().join('/'):String(a.date||'Não informada');
+        const end=a.endTime||((a.time&&Number(a.duration)>0&&typeof endAt==='function')?endAt(a.time,Number(a.duration)):'--:--');
+        return '<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">Agendamento de '+esc(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+esc(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+esc(labels[a.status]||'Agendamento')+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+esc(date)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+esc(a.time||'--:--')+' às '+esc(end)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+esc(a.phone||phone)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>'+esc(typeof formatMoneyAmount==='function'?formatMoneyAmount(a.price):'A confirmar')+'</b></div></div>'+(a.note?'<p class="text-xs text-nude-700"><b>Observações:</b> '+esc(a.note)+'</p>':'')+'</article>';
+      }).join('');
+    }catch(error){
+      box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">'+esc(error?.message||'Não foi possível consultar. Tente novamente.')+'</div>';
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
