@@ -4647,13 +4647,13 @@ window.renataReopenCompleted=function(id){
 <!-- CONSULTA FINAL: busca por WhatsApp 11 e combina registros do servidor e painel sem duplicar. -->
 <script id="renata-phone-lookup-final">
 (function(){
- const digits=v=>{let d=String(v||'').replace(/\\D/g,'');if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);return d;};
+ const digits=v=>{let d=String(v||'').replace(/\D/g,'');if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);return d;};
  const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  window.lookupBooking=async function(){
   const field=document.getElementById('lookupTokenInput'),box=document.getElementById('lookupResultContainer');
   if(!field||!box)return;
   const phone=digits(field.value);
-  if(!/^11\\d{9}$/.test(phone)){box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';field.focus();return;}
+  if(!/^11\d{9}$/.test(phone)){box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';field.focus();return;}
   box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
   try{
    let remote=[];
