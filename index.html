@@ -4858,5 +4858,72 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<script id="renata-agenda-client-name-binding-v3">
+(function(){
+  if(window.__renataAgendaNameBindingV3)return;
+  window.__renataAgendaNameBindingV3=true;
+  const arr=v=>Array.isArray(v)?v:[];
+  const clean=v=>String(v??'').trim();
+  const digits=v=>clean(v).replace(/\\D/g,'').replace(/^55(?=\\d{10,11}$)/,'');
+  const first=(...values)=>values.find(v=>clean(v)!=='');
+  function hydrate(){
+    if(!window.state||!Array.isArray(state.appointments))return false;
+    const pools=[
+      ...arr(state.clients),...arr(state.clientDirectory),...arr(state.customers),
+      ...arr(state.clientRecords),...arr(state.clientHistory)
+    ];
+    let changed=false;
+    for(const a of state.appointments){
+      if(!a||typeof a!=='object')continue;
+      const nested=a.client&&typeof a.client==='object'?a.client:{};
+      const nestedCustomer=a.customer&&typeof a.customer==='object'?a.customer:{};
+      const phone=digits(first(a.phone,a.whatsapp,a.telefone,a.mobile,a.clientPhone,a.client_phone,nested.phone,nested.whatsapp,nested.telefone,nestedCustomer.phone,nestedCustomer.whatsapp));
+      const id=clean(first(a.clientId,a.client_id,a.customerId,a.customer_id,nested.id,nested.clientId,nestedCustomer.id));
+      const token=clean(a.token);
+      const linked=pools.find(c=>{
+        const cid=clean(first(c.id,c.clientId,c.client_id,c.customerId,c.customer_id));
+        const cp=digits(first(c.phone,c.whatsapp,c.telefone,c.mobile,c.cellphone,c.phone_number));
+        return (id&&cid===id)||(phone&&cp===phone);
+      })||{};
+      const history=pools.find(h=>
+        (token&&clean(h.token)===token)||
+        (clean(first(h.appointmentId,h.appointment_id))&&clean(first(h.appointmentId,h.appointment_id))===clean(a.id))
+      )||{};
+      const name=first(
+        a.name,a.clientName,a.client_name,a.customerName,a.customer_name,a.nome,
+        nested.name,nested.fullName,nested.full_name,nested.nome,
+        nestedCustomer.name,nestedCustomer.fullName,nestedCustomer.full_name,nestedCustomer.nome,
+        linked.name,linked.fullName,linked.full_name,linked.nome,linked.clientName,
+        history.name,history.clientName,history.client_name,history.nome
+      );
+      if(name&&clean(a.name)!==clean(name)){a.name=clean(name);changed=true;}
+      const matchedPhone=first(a.phone,a.whatsapp,a.telefone,linked.phone,linked.whatsapp,linked.telefone,history.phone);
+      if(matchedPhone&&clean(a.phone)!==clean(matchedPhone)){a.phone=clean(matchedPhone);changed=true;}
+    }
+    return changed;
+  }
+  const oldRender=window.renderAdmin;
+  if(typeof oldRender==='function'&&!oldRender.__renataAgendaNameBindingV3){
+    const wrapped=function(){hydrate();return oldRender.apply(this,arguments);};
+    wrapped.__renataAgendaNameBindingV3=true;
+    window.renderAdmin=wrapped;
+  }
+  const oldRefresh=window.refreshRemoteState;
+  if(typeof oldRefresh==='function'&&!oldRefresh.__renataAgendaNameBindingV3){
+    const wrapped=async function(){
+      const result=await oldRefresh.apply(this,arguments);
+      const changed=hydrate();
+      if(changed&&typeof saveState==='function')await Promise.resolve(saveState()).catch(e=>console.error('Falha ao sincronizar nomes da agenda:',e));
+      if(typeof window.renataAgendaToday==='function')window.renataAgendaToday();
+      return result;
+    };
+    wrapped.__renataAgendaNameBindingV3=true;
+    window.refreshRemoteState=wrapped;
+  }
+  hydrate();
+  if(typeof window.renataAgendaToday==='function')window.renataAgendaToday();
+})();
+</script>
 </body>
 </html>
