@@ -3418,7 +3418,7 @@ window.renataReopenCompleted=function(id){
    box.innerHTML='<p class="rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm text-nude-700">Escolha a data e o procedimento para ver os horários disponíveis. Você também pode ajustar o horário no campo acima.</p>';
    return;
   }
-  for(var start=480;start+duration<=1140;start+=30){
+  for(var start=480;start<=1140;start+=30){
    var end=start+duration, past=day===localTodayISO()&&start<=now.getHours()*60+now.getMinutes();
    items.push({value:minutesToTime(start),free:!past&&!collision(day,start,end),selected:time.value===minutesToTime(start)});
   }
@@ -3444,7 +3444,7 @@ window.renataReopenCompleted=function(id){
   var start=minutes(value),duration=Math.max(1,Number(service&&service.duration)||60),end=start+duration;
   if(!day||!service||!Number.isFinite(start)){showToast('Escolha data, procedimento e horário.');return false;}
   if(day<(typeof localTodayISO==='function'?localTodayISO():'')){showToast('Não é possível cadastrar encaixe em uma data passada.');return false;}
-  if(start<480||end>1140){showToast('O atendimento precisa começar a partir das 08:00 e terminar até as 19:00.');return false;}
+  if(start<480||start>1140){showToast('O encaixe precisa começar entre 08:00 e 19:00. A Renata pode concluir o atendimento depois das 19:00.');return false;}
   if(start%15!==0){showToast('Escolha um horário em intervalos de 15 minutos.');return false;}
   if(day===localTodayISO()){
    var now=new Date();if(start<=now.getHours()*60+now.getMinutes()){showToast('Esse horário já passou. Escolha outro.');return false;}
