@@ -4252,10 +4252,12 @@ window.renataReopenCompleted=function(id){
     const conflict=arr(state.appointments).some(b=>active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
     if(conflict){showToast('Este período conflita com outro atendimento ou bloqueio.');window.renderManualTimes();return;}
     manualSaving=true;
+    let createdId='';
     const button=document.querySelector('#manualName')?.closest('.bg-white')?.querySelector('button[onclick*="addManualBooking"]');
     if(button)button.disabled=true;
     try{
       const token='renata_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
+      createdId=token;
       const serviceIds=arr(service.serviceIds).length?service.serviceIds:[service.id];
       const appt={id:token,token,serviceId:service.id,serviceIds,service:service.name,price:Math.max(0,Number(service.price)||0),duration,date,time,endTime:endAt(time,duration),name,phone,note:'Agendamento cadastrado diretamente pela Renata',status:'confirmed',depositStatus:'pending',paymentChoice:'manual',depositAmount:0,balanceDue:Math.max(0,Number(service.price)||0),paymentStatus:'pending',payments:[],createdAt:new Date().toISOString(),createdBy:'renata'};
       state.appointments=arr(state.appointments);
@@ -4268,7 +4270,7 @@ window.renataReopenCompleted=function(id){
       if(phoneInput)phoneInput.value='';
       showToast('Agendamento salvo e sincronizado na agenda e no financeiro.');
     }catch(error){
-      state.appointments=arr(state.appointments).filter(a=>a.id!==token);
+      if(createdId)state.appointments=arr(state.appointments).filter(a=>String(a.id)!==createdId);
       showToast(error?.message||'Não foi possível sincronizar o agendamento. Tente novamente.');
     }finally{manualSaving=false;if(button)button.disabled=false;}
   };
@@ -4374,6 +4376,14 @@ window.renataReopenCompleted=function(id){
       card.insertBefore(top,card.firstChild);
     }else{set('financeExpectedTotal',money(expected));set('financeOutstandingTotal',money(outstanding.reduce((n,x)=>n+x.balance,0)));}
   };
+
+  document.addEventListener('DOMContentLoaded',function(){
+    const date=document.getElementById('manualDate'),service=document.getElementById('manualService'),extra=document.getElementById('manualAdditionalService');
+    date?.addEventListener('change',()=>window.renderManualTimes());
+    service?.addEventListener('change',()=>window.renderManualTimes());
+    extra?.addEventListener('change',()=>window.renderManualTimes());
+    window.renderManualTimes();
+  });
 
   // Ao atualizar ou entrar no painel, recompõe campos ausentes sem inventar
   // clientes ou pagamentos e persiste reparos no Supabase pela API já existente.
