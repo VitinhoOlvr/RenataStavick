@@ -4608,7 +4608,7 @@ window.renataReopenCompleted=function(id){
 <!-- CONSULTA FINAL: busca por WhatsApp 11 e combina registros do servidor e painel sem duplicar. -->
 <script id="renata-phone-lookup-final">
 (function(){
-  const digits=v=>String(v||'').replace(/\\D/g,'').replace(/^55(?=11\\d{9}$)/,'');
+  const digits=v=>String(v||'').replace(/\D/g,'').replace(/^55(?=11\d{9}$)/,'');
   const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   window.lookupBooking=async function(){
     const field=document.getElementById('lookupTokenInput');
@@ -4616,7 +4616,7 @@ window.renataReopenCompleted=function(id){
     if(!field||!box)return;
     const raw=String(field.value||'').trim();
     const phone=digits(raw);
-    if(!/^11\\d{9}$/.test(phone)){
+    if(!/^11\d{9}$/.test(phone)){
       box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';
       field.focus();return;
     }
