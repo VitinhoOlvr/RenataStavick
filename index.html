@@ -641,13 +641,12 @@ Selecione uma categoria e depois o procedimento desejado.
 </div>
 <div class="bg-white p-6 sm:p-8 rounded-3xl border border-nude-200 shadow-sm space-y-4">
 <div>
-<label class="block text-xs font-bold uppercase text-nude-800 mb-1">Código do Agendamento ou Link Recebido</label>
+<label class="block text-xs font-bold uppercase text-nude-800 mb-1">Consulte pelo WhatsApp cadastrado</label>
 <div class="flex flex-col sm:flex-row gap-2">
-<input class="flex-grow bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 font-mono" id="lookupTokenInput" placeholder="Ex.: 8a3f91b2 ou cole o link inteiro" type="text"/>
-<button class="bg-rose-500 hover:bg-rose-600 text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all shadow-md" onclick="lookupBooking()">
-            Consultar
-          </button>
+<input class="flex-grow bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" id="lookupTokenInput" placeholder="Digite seu WhatsApp com DDD" type="tel" inputmode="tel" autocomplete="tel"/>
+<button class="bg-rose-500 hover:bg-rose-600 text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all shadow-md" onclick="lookupBooking()">Consultar horários</button>
 </div>
+<p class="text-[11px] text-nude-700">Use o mesmo número informado à Renata. Serão exibidos os agendamentos ativos vinculados a ele.</p>
 </div>
 <div class="pt-4" id="lookupResultContainer">
 <div class="text-center py-8 text-nude-800 text-xs border-2 border-dashed border-nude-200 rounded-2xl">
@@ -1471,91 +1470,35 @@ async function submitBooking() {
 }
 
 async function lookupBooking() {
-  const rawInput = document.getElementById('lookupTokenInput').value.trim();
-  const token = rawInput.includes('atendimento=') ? rawInput.split('atendimento=')[1].split('&')[0] : rawInput;
-  const container = document.getElementById('lookupResultContainer');
-
-  let appt = null;
+  const field=document.getElementById('lookupTokenInput');
+  const container=document.getElementById('lookupResultContainer');
+  const digits=String(field?.value||'').replace(/\D/g,'').replace(/^55/,'');
+  if(digits.length!==10&&digits.length!==11){container.innerHTML='<p class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Informe o WhatsApp completo com DDD (10 ou 11 números).</p>';return;}
+  container.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
   try {
-    const remote = await renataApi('lookup', { lookupToken: token });
-    appt = remote.appointment;
-  } catch (_) {
-    appt = state.appointments.find(a => a.token === token || a.id === token) || null;
+    const result=await renataApi('lookup-phone',{lookupPhone:digits});
+    const appointments=Array.isArray(result.appointments)?result.appointments:(result.appointment?[result.appointment]:[]);
+    if(!appointments.length)throw new Error('Nenhum agendamento ativo encontrado para esse WhatsApp.');
+    const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado'};
+    container.innerHTML=appointments.map(appt=>{
+      const date=appt.date?appt.date.split('-').reverse().join('/'):'Data não informada';
+      const status=labels[appt.status]||'Agendamento';
+      const shareLink=location.href.split('#')[0]+'#atendimento='+encodeURIComponent(appt.token||'');
+      return `<div class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3">
+        <div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">Agendamento de ${escapeHtml(appt.name||'Cliente')}</span><h4 class="font-serif text-lg font-bold text-nude-900">${escapeHtml(appt.service||'Procedimento não informado')}</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">${status}</span></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs">
+          <div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>${date}</b></div>
+          <div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>${escapeHtml(appt.time||'--:--')} às ${escapeHtml(appt.endTime||'--:--')}</b></div>
+          <div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>${formatMoneyAmount(appt.price)}</b></div>
+          <div><span class="block text-[10px] uppercase text-nude-700">Pagamento</span><b>${appt.depositStatus==='approved'?'Conferido':'A conferir'}</b></div>
+        </div>
+        ${appt.note?`<p class="text-xs text-nude-700"><b>Observações:</b> ${escapeHtml(appt.note)}</p>`:''}
+        <button type="button" class="rounded-xl border border-nude-200 bg-white px-3 py-2 text-xs font-semibold text-nude-900" onclick="copyToClipboard('${shareLink}')">Copiar link deste agendamento</button>
+      </div>`;
+    }).join('');
+  } catch(error) {
+    container.innerHTML=`<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">${escapeHtml(error.message||'Não foi possível consultar. Tente novamente.')}</div>`;
   }
-
-  if (!appt) {
-    container.innerHTML = `
-      <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center text-xs text-rose-700 space-y-1">
-        <p class="font-bold">Agendamento não encontrado.</p>
-        <p>Confira o código informado ou entre em contato com a Renata via WhatsApp.</p>
-      </div>
-    `;
-    return;
-  }
-
-  const statusMap = {
-    pending: { label: 'Aguardando Aprovação da Renata', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: '⏳' },
-    confirmed: { label: 'Confirmado na Agenda (Horário Reservado)', color: 'bg-rose-100 text-rose-800 border-rose-200', icon: '✓' },
-    rejected: { label: 'Horário Indisponível / Recusado', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: '✕' },
-    completed: { label: 'Atendimento realizado', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: '✓' }
-  };
-
-  const st = statusMap[appt.status];
-  const dateFormatted = appt.date.split('-').reverse().join('/');
-  const shareLink = location.href.split('#')[0] + '#atendimento=' + appt.token;
-
-  container.innerHTML = `
-    <div class="border border-nude-200 rounded-2xl p-5 bg-nude-50 space-y-4 shadow-inner">
-      <div class="flex justify-between items-start flex-wrap gap-2">
-        <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-500">Seu Atendimento</span>
-          <h4 class="font-serif font-bold text-xl text-nude-900">${escapeHtml(appt.service)}</h4>
-        </div>
-        <span class="text-xs px-3 py-1 rounded-full border font-bold ${st.color} flex items-center gap-1">
-          <span>${st.icon}</span> <span>${st.label}</span>
-        </span>
-      </div>
-
-      <div class="booking-summary space-y-1">
-        <div class="money-line"><span>Valor total</span><b>${formatMoney(appt.price)}</b></div>
-        <div class="money-line"><span>${appt.paymentChoice==='full'?'Pagamento integral':'Sinal (15%)'}</span><b>${formatMoney(appt.depositAmount ?? Math.round(Number(appt.price||100)*.15*100)/100)}</b></div>
-        <div class="money-line"><span>Saldo restante</span><b>${formatMoney(appt.balanceDue ?? Math.max(0,Number(appt.price||100)-Number(appt.depositAmount||0)))}</b></div>
-        <p class="text-[10px] text-nude-700">Pagamento: ${appt.depositStatus==='approved'?'confirmado pela profissional':'aguardando conferência'}.</p>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-white p-3.5 rounded-xl border border-nude-200">
-        <div>
-          <span class="text-nude-800 block text-[10px] uppercase font-bold">Data</span>
-          <span class="font-bold text-nude-900">${dateFormatted}</span>
-        </div>
-        <div>
-          <span class="text-nude-800 block text-[10px] uppercase font-bold">Horário</span>
-          <span class="font-bold text-nude-900">${appt.time} às ${appt.endTime}</span>
-        </div>
-        <div>
-          <span class="text-nude-800 block text-[10px] uppercase font-bold">Cliente</span>
-          <span class="font-bold text-nude-900">${escapeHtml(appt.name)}</span>
-        </div>
-      </div>
-
-      <div class="text-xs space-y-1">
-        <p><b>Valor estimado:</b> ${formatMoney(appt.price)}</p>
-        ${appt.note ? `<p class="text-nude-800"><b>Observações:</b> ${escapeHtml(appt.note)}</p>` : ''}
-      </div>
-
-      <div class="pt-3 border-t border-nude-200 flex flex-col sm:flex-row justify-between items-center gap-3">
-        <button onclick="copyToClipboard('${shareLink}')" class="w-full sm:w-auto text-xs bg-white hover:bg-nude-100 text-nude-900 font-semibold px-4 py-2 rounded-xl border border-nude-200 flex items-center justify-center gap-1.5">
-          <i class="fa-regular fa-copy text-rose-500"></i>
-          <span>Copiar Link Individual</span>
-        </button>
-        <a href="https://wa.me/5511974988468?text=${encodeURIComponent(`Olá, Renata! 🦋 Gostaria de solicitar um reagendamento. Meu código é ${appt.token}, procedimento: ${appt.service}, data atual: ${dateFormatted} às ${appt.time}. Pode me ajudar? 💗`)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-xs bg-white hover:bg-rose-50 text-rose-700 font-semibold px-4 py-2 rounded-xl border border-rose-200 flex items-center justify-center gap-1.5"><i class="fa-regular fa-calendar"></i><span>Solicitar reagendamento</span></a>
-
-        <a href="https://wa.me/5511974988468?text=${encodeURIComponent(`Olá, Renata! 🦋 Acabei de realizar meu agendamento pelo site.\nProcedimento: ${appt.service}\nData: ${dateFormatted}\nHorário: ${appt.time}\nCódigo: ${appt.token}\nAguardo a confirmação. Obrigada! 💗`)}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl flex items-center justify-center gap-1.5">
-          <i class="fab fa-whatsapp"></i>
-          <span>Enviar Confirmação no WhatsApp</span>
-        </a>
-      </div>
-    </div>
-  `;
 }
 
 // A senha é validada no servidor; o HTML não contém a senha administrativa.
@@ -1966,21 +1909,22 @@ function paymentDateISO(payment) {
 function getFinancePayments() {
   const rows=[];
   (state.appointments||[]).forEach(a=>{
-    if(a.status==='completed'){
+    if(a.status==='rejected'||a.status==='cancelled')return;
+    const payments=Array.isArray(a.payments)?a.payments:[];
+    payments.forEach(p=>{
+      const date=paymentDateISO(p),amount=Math.max(0,Number(p.amount)||0);
+      if(date&&amount>0)rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento não informado',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
+    });
+    // Atendimento concluído não significa, por si só, que o dinheiro foi recebido.
+    // Registros antigos sem lista de pagamentos só entram se estiverem explicitamente quitados.
+    if(!payments.length&&a.status==='completed'&&a.paymentStatus==='paid'){
       const date=String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,10);
       const amount=Math.max(0,Number(a.price)||0);
-      if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:'completed'});
-      return;
+      if(date&&amount>0)rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento não informado',date,amount,type:'full'});
     }
-    if(a.status==='rejected'||a.status==='cancelled') return;
-    (Array.isArray(a.payments)?a.payments:[]).forEach(p=>{
-      const date=paymentDateISO(p); const amount=Number(p.amount)||0;
-      if(date && amount>0) rows.push({appointmentId:a.id,name:a.name||'Cliente sem nome',service:a.service||'Procedimento',date,amount,type:p.type==='deposit'?'deposit':p.type==='full'?'full':'complement'});
-    });
   });
   return rows;
 }
-
 function renderFinance() {
   const monthField=document.getElementById('financeMonth'); if(!monthField)return;
   if(!monthField.value){const d=new Date();monthField.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
@@ -2619,7 +2563,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     const appointmentBlocks=appts.map(a=>{
       const start=timeToMinutes(a.time),duration=Math.max(15,Number(a.duration)||60),top=(start-DAY_START)*PIXELS_PER_MINUTE,height=Math.max(32,duration*PIXELS_PER_MINUTE),c=colors(a);
       if(start<DAY_START||start>=DAY_END)return '';
-      return `<button type="button" class="rva-appt" style="top:${top}px;height:${Math.min(height,(DAY_END-start)*PIXELS_PER_MINUTE)}px;background:${c[0]};border-color:${c[1]};color:${c[2]}" onclick="window.renataAgendaOpen('${String(a.id).replace(/'/g,'')}')" aria-label="${escape(a.name)} ${escape(a.time)}"><span class="rva-time">${escape(a.time)} – ${escape(a.endTime||minutesToTime(start+duration))} · ${statusLabel(a)}</span><b>${escape(a.name||'Cliente')}</b><br>${escape(a.service||'Procedimento')}${a.note?'<br>✎ '+escape(a.note):''}</button>`;
+      return `<button type="button" class="rva-appt" style="top:${top}px;height:${Math.min(height,(DAY_END-start)*PIXELS_PER_MINUTE)}px;background:${c[0]};border-color:${c[1]};color:${c[2]}" onclick="window.renataAgendaOpen('${String(a.id).replace(/'/g,'')}')" aria-label="${escape(a.name)} ${escape(a.time)}"><span class="rva-time">${escape(a.time)} – ${escape(a.endTime||minutesToTime(start+duration))} · ${statusLabel(a)}</span><b>${escape(a.name||'Cliente')}</b><br>${escape(a.service||'Procedimento')}${a.phone?'<br>☎ '+escape(a.phone):'<br>☎ Telefone não informado'}<br>${escape(formatMoneyAmount(a.price))}${a.note?'<br>✎ '+escape(a.note):''}</button>`;
     }).join('');
     const blockHtml=blocks.map(b=>{const start=timeToMinutes(b.start),height=Math.max(25,(timeToMinutes(b.end)-start)*PIXELS_PER_MINUTE);return `<div class="absolute left-1 right-1 border border-dashed border-nude-300 bg-nude-100/90 text-nude-700 rounded-md px-2 py-1 text-[10px] overflow-hidden pointer-events-none" style="top:${(start-DAY_START)*PIXELS_PER_MINUTE}px;height:${height}px">Indisponível · ${escape(b.reason||'Bloqueio')}</div>`;}).join('');
     host.innerHTML=`<div class="flex items-center justify-between gap-2"><div><p class="text-[10px] uppercase tracking-widest font-bold text-rose-600">Agenda profissional</p><h3 class="font-serif text-xl text-nude-900 capitalize">${month}</h3></div><div class="flex gap-2"><button type="button" class="rounded-xl border border-nude-200 bg-nude-50 px-3 py-2 text-xs font-bold" onclick="window.renataAgendaMove(-7)">‹ Semana</button><button type="button" class="rounded-xl bg-rose-500 text-white px-3 py-2 text-xs font-bold" onclick="window.renataAgendaToday()">Hoje</button><button type="button" class="rounded-xl border border-nude-200 bg-nude-50 px-3 py-2 text-xs font-bold" onclick="window.renataAgendaMove(7)">Semana ›</button></div></div>
