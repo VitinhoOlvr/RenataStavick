@@ -3499,7 +3499,7 @@ window.renataReopenCompleted=function(id){
     return String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
   }
   function enrichAppointments(){
-    if(!window.state||!Array.isArray(state.appointments))return false;
+    if(typeof state==='undefined'||!Array.isArray(state.appointments))return false;
     const directory=[...(Array.isArray(state.clientDirectory)?state.clientDirectory:[]),...(Array.isArray(state.clients)?state.clients:[])];
     const byName=new Map();
     directory.forEach(c=>{
@@ -3539,7 +3539,7 @@ window.renataReopenCompleted=function(id){
       const result=originalFinance.apply(this,arguments);
       const count=document.getElementById('financeMonthCount');
       const month=document.getElementById('financeMonth')?.value||'';
-      if(count&&month&&window.state){
+      if(count&&month&&typeof state!=='undefined'){
         const pending=(state.appointments||[]).filter(a=>(a.status==='pending'||a.status==='confirmed')&&String(a.date||'').startsWith(month));
         const receivable=pending.reduce((sum,a)=>{
           const paid=(Array.isArray(a.payments)?a.payments:[]).reduce((v,p)=>v+Math.max(0,Number(p.amount)||0),0);
