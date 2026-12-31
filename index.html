@@ -3643,8 +3643,8 @@ window.renataReopenCompleted=function(id){
 (function(){
   if(window.__renataRecoveryFinanceLookupFix)return;
   window.__renataRecoveryFinanceLookupFix=true;
-  const digits=v=>String(v||'').replace(/\\D/g,'');
-  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const digits=v=>String(v||'').replace(/\D/g,'');
+  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const blank=v=>!String(v==null?'':v).trim()||['cliente','cliente sem nome','nome não informado','procedimento','procedimento não informado','a definir'].includes(norm(v));
   function repairRecords(){
     if(!window.state||!Array.isArray(state.appointments))return false;
@@ -3830,6 +3830,90 @@ window.renataReopenCompleted=function(id){
     };
     wrapped.__renataCompletedFinance=true;window.completeAppointment=wrapped;
   }
+})();
+</script>
+
+
+<!-- AJUSTE DE CONSISTÊNCIA: recuperação de cadastro, consulta por WhatsApp e financeiro -->
+<script id="renata-data-finance-final-fix">
+(function(){
+  if(window.__renataDataFinanceFinalFix)return;
+  window.__renataDataFinanceFinalFix=true;
+  const digits=v=>String(v||'').replace(/\D/g,'');
+  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const empty=v=>!String(v==null?'':v).trim()||['cliente','cliente sem nome','nome nao informado','procedimento','procedimento nao informado','a definir'].includes(norm(v));
+  function recover(){
+    if(!window.state||!Array.isArray(state.appointments))return false;
+    const clients=[...(Array.isArray(state.clients)?state.clients:[]),...(Array.isArray(state.clientDirectory)?state.clientDirectory:[])];
+    const history=Array.isArray(state.clientHistory)?state.clientHistory:[];
+    let changed=false;
+    for(const a of state.appointments){
+      if(!a||typeof a!=='object')continue;
+      const h=history.find(x=>(a.id&&String(x.appointmentId||'')===String(a.id))||(a.token&&String(x.token||'')===String(a.token)))||{};
+      const phone=digits(a.phone)||digits(h.phone);
+      const c=clients.find(x=>(a.clientId&&String(x.id)===String(a.clientId))||(phone&&digits(x.phone)===phone)||(!empty(a.name)&&norm(x.name)===norm(a.name))||(!empty(h.name)&&norm(x.name)===norm(h.name)))||{};
+      const fill=(field,value)=>{if((field==='name'||field==='service')?empty(a[field]):!String(a[field]??'').trim()){if(value!=null&&String(value).trim()&&!empty(value)){a[field]=value;changed=true;}}};
+      fill('name',h.name||c.name);
+      fill('phone',h.phone||c.phone);
+      fill('service',h.service);
+      if(empty(a.service)&&Array.isArray(a.serviceIds)&&a.serviceIds.length){
+        const names=a.serviceIds.map(id=>(state.services||[]).find(x=>String(x.id)===String(id))?.name).filter(Boolean);
+        if(names.length){a.service=names.join(' + ');changed=true;}
+      }
+      if(empty(a.service)&&a.serviceId){
+        const service=(state.services||[]).find(x=>String(x.id)===String(a.serviceId));
+        if(service?.name){a.service=service.name;changed=true;}
+      }
+      if(!a.endTime&&a.time&&Number(a.duration)>0&&typeof timeToMinutes==='function'&&typeof minutesToTime==='function'){a.endTime=minutesToTime(timeToMinutes(a.time)+Number(a.duration));changed=true;}
+      if(!Array.isArray(a.payments)){a.payments=[];changed=true;}
+    }
+    return changed;
+  }
+  const originalRenderAdmin=window.renderAdmin;
+  if(typeof originalRenderAdmin==='function'&&!originalRenderAdmin.__renataDataRepair){
+    const wrapped=function(){
+      const changed=recover();
+      const result=originalRenderAdmin.apply(this,arguments);
+      if(changed&&typeof saveState==='function')Promise.resolve(saveState()).catch(e=>console.error('Falha ao salvar recuperação dos dados',e));
+      return result;
+    };
+    wrapped.__renataDataRepair=true;window.renderAdmin=wrapped;
+  }
+  window.renderFinance=function(){
+    const monthField=document.getElementById('financeMonth');
+    if(!monthField||!window.state)return;
+    if(!monthField.value){const d=new Date();monthField.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+    const month=monthField.value;
+    const appointments=Array.isArray(state.appointments)?state.appointments:[];
+    const payments=typeof getFinancePayments==='function'?getFinancePayments().filter(p=>String(p.date||'').startsWith(month)).sort((a,b)=>String(a.date).localeCompare(String(b.date))):[];
+    const total=payments.reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);
+    const sumType=type=>payments.filter(p=>p.type===type).reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);
+    const completed=appointments.filter(a=>a.status==='completed'&&String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,7)===month).length;
+    const paidById=new Map();
+    appointments.forEach(a=>paidById.set(String(a.id),(Array.isArray(a.payments)?a.payments:[]).reduce((n,p)=>n+Math.max(0,Number(p.amount)||0),0)));
+    const receivables=appointments.filter(a=>!['rejected','cancelled'].includes(a.status)&&String(a.date||'').startsWith(month)&&Number(a.price)>0).map(a=>({a,balance:Math.max(0,Math.round((Number(a.price)-(paidById.get(String(a.id))||0))*100)/100)})).filter(x=>x.balance>.009);
+    const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+    set('financeMonthTotal',formatMoneyAmount(total));
+    set('financeMonthCount',payments.length+' pagamento(s) registrado(s) • '+receivables.length+' saldo(s) em aberto');
+    set('financeDeposits',formatMoneyAmount(sumType('deposit')));
+    set('financeFull',formatMoneyAmount(sumType('full')));
+    set('financeComplements',formatMoneyAmount(sumType('complement')+sumType('completed')));
+    set('financeCompleted',String(completed));
+    const weeks=document.getElementById('financeWeeks');
+    if(weeks){
+      const [year,mon]=month.split('-').map(Number),offset=(new Date(year,mon-1,1).getDay()+6)%7,last=new Date(year,mon,0).getDate(),groups=new Map();
+      payments.forEach(p=>{const day=Number(String(p.date).slice(8,10)),week=Math.floor((day-1+offset)/7)+1;groups.set(week,(groups.get(week)||0)+Number(p.amount||0));});
+      const max=Math.floor((last-1+offset)/7)+1;
+      weeks.innerHTML=Array.from({length:max},(_,i)=>{const w=i+1,amount=groups.get(w)||0,start=Math.max(1,(w-1)*7+1-offset),end=Math.min(last,w*7-offset);return '<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana '+w+' • '+String(start).padStart(2,'0')+'–'+String(end).padStart(2,'0')+'</span><b>'+formatMoneyAmount(amount)+'</b></div>';}).join('');
+    }
+    const details=document.getElementById('financePayments');
+    if(details){
+      const paidHtml=payments.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service||'Procedimento não informado')+' • '+String(p.date||'').split('-').reverse().join('/')+'</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">'+formatMoneyAmount(p.amount)+'</b><p class="text-[10px] text-nude-600">'+(p.type==='deposit'?'Entrada':p.type==='full'?'Integral':'Complemento')+'</p></div></div>').join('');
+      const dueHtml=receivables.map(({a,balance})=>'<div class="maintenance-card border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||'Procedimento não informado')+' • '+String(a.date||'').split('-').reverse().join('/')+' • '+escapeHtml(a.time||'')+'</p></div><div class="sm:text-right"><b class="text-xs text-amber-700">'+formatMoneyAmount(balance)+'</b><p class="text-[10px] text-nude-600">Saldo a receber (não somado ao recebido)</p></div></div>').join('');
+      details.innerHTML=(paidHtml||'')+(dueHtml?'<h5 class="text-xs font-bold text-nude-900 pt-3">Saldos em aberto</h5>'+dueHtml:'')||'<p class="text-xs text-nude-600">Nenhum pagamento ou saldo neste mês.</p>';
+    }
+  };
+  if(window.state&&Array.isArray(state.appointments))recover();
 })();
 </script>
 
