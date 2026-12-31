@@ -3040,7 +3040,7 @@ window.renataReopenCompleted=function(id){
     clients.forEach(function(c){if(clientKey(c)===oldKey){c.name=newName;c.phone=newPhone;if(notes!==undefined)c.notes=notes;}});
     if(notes!==undefined)client.notes=notes;
     [state.appointments||[],state.clientHistory||[]].forEach(function(rows){
-      rows.forEach(function(r){if(clientKey(r)===oldKey){r.name=newName;r.phone=newPhone;}});
+      rows.forEach(function(r){if(clientKey(r)===oldKey||norm(r.name)===norm(oldName)){r.name=newName;r.phone=newPhone;}});
     });
     const newKey=clientKey(client),seen=new Set();
     state.clients=clients.filter(function(c){
@@ -4503,6 +4503,104 @@ window.renataReopenCompleted=function(id){
   const totalLabel=document.querySelector('#financeMonthTotal')?.parentElement?.querySelector('p');
   if(totalLabel)totalLabel.textContent='Total apurado no mês';
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.renderFinance());else window.renderFinance();
+})();
+</script>
+
+
+<!-- FLUXO GUIADO E VALIDAÇÃO FINAL DO AGENDAMENTO -->
+<style id="renata-guided-booking-style">
+#renataBookingWizard{display:grid;gap:12px;margin:0 0 18px}
+#renataBookingWizard .rbw-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#renataBookingWizard .rbw-step{border:1px solid #eadcda;background:#fffaf7;border-radius:12px;padding:9px 5px;text-align:center;font-size:11px;font-weight:800;color:#806d6c}
+#renataBookingWizard .rbw-step.active{background:#b76e79;border-color:#b76e79;color:#fff}
+#renataBookingWizard .rbw-step.done{background:#f8eeeb;border-color:#e8c6c7;color:#7e4049}
+#renataBookingWizard .rbw-actions{display:flex;gap:10px}
+#renataBookingWizard button.rbw-nav{flex:1;border-radius:999px;padding:12px 16px;font-size:13px;font-weight:800}
+#renataBookingWizard .rbw-back{border:1px solid #eadcda;background:#fff;color:#704b4b}
+#renataBookingWizard .rbw-next{background:#b76e79;color:#fff}
+#renataBookingReview{display:none;border:1px solid #eadcda;background:#fffaf7;border-radius:16px;padding:16px}
+#renataBookingReview .rbw-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #eadcda;font-size:13px}
+#renataBookingReview .rbw-line:last-child{border-bottom:0}
+@media(max-width:420px){#renataBookingWizard .rbw-step{font-size:9px;padding:8px 2px}}
+</style>
+<script id="renata-guided-booking-final">
+(function(){
+ if(window.__renataGuidedBookingFinal)return;window.__renataGuidedBookingFinal=true;
+ function digits(v){return String(v||'').replace(/\D/g,'');}
+ function init(){
+  const view=document.getElementById('bookingView'),categoryGrid=document.getElementById('bookingCategoryGrid');
+  const dateInput=document.getElementById('bookingDateInput'),timeInput=document.getElementById('bookingTimeSelect');
+  const nameInput=document.getElementById('clientNameInput'),phoneInput=document.getElementById('clientPhoneInput');
+  if(!view||!categoryGrid||!dateInput||!timeInput||!nameInput||!phoneInput||document.getElementById('renataBookingWizard'))return;
+  const left=categoryGrid.closest('[class*="md:col-span-7"]');
+  const right=nameInput.closest('[class*="md:col-span-5"]');
+  const category=categoryGrid.parentElement;
+  const datePanel=dateInput.parentElement,timePanel=timeInput.parentElement;
+  const contact=nameInput.parentElement.parentElement;
+  const payment=document.getElementById('bookingPaymentChoice'),paymentSummary=document.getElementById('bookingPaymentSummary');
+  if(!left||!right||!category||!datePanel||!timePanel||!contact||!payment||!paymentSummary)return;
+  const originalConfirm=right.querySelector('button[onclick="submitBooking()"]');
+  if(originalConfirm)originalConfirm.style.display='none';
+  const wizard=document.createElement('div');wizard.id='renataBookingWizard';
+  wizard.innerHTML='<div class="rbw-steps" aria-label="Etapas do agendamento"><div class="rbw-step active">1. Serviço</div><div class="rbw-step">2. Horário</div><div class="rbw-step">3. Dados</div><div class="rbw-step">4. Revisão</div></div><p id="rbwHint" class="text-xs text-nude-700 text-center">Comece escolhendo o procedimento desejado.</p><div class="rbw-actions"><button type="button" class="rbw-nav rbw-back" id="rbwBack" style="display:none">Voltar</button><button type="button" class="rbw-nav rbw-next" id="rbwNext">Continuar</button></div>';
+  const review=document.createElement('div');review.id='renataBookingReview';review.setAttribute('aria-live','polite');
+  left.insertBefore(wizard,left.firstChild);right.appendChild(review);
+  let step=0;
+  const steps=wizard.querySelectorAll('.rbw-step'),hint=wizard.querySelector('#rbwHint'),back=wizard.querySelector('#rbwBack'),next=wizard.querySelector('#rbwNext');
+  function validPhone(){return digits(phoneInput.value).replace(/^55(?=\d{10,11}$)/,'').length===11;}
+  function render(){
+   steps.forEach((el,i)=>{el.classList.toggle('active',i===step);el.classList.toggle('done',i<step);});
+   category.style.display=step===0?'':'none';
+   datePanel.style.display=step===1?'':'none';timePanel.style.display=step===1?'':'none';
+   contact.style.display=step===2?'':'none';payment.style.display=step===2?'':'none';paymentSummary.style.display=step===2?'':'none';
+   review.style.display=step===3?'':'none';
+   back.style.display=step===0?'none':'';
+   next.textContent=step===3?'Confirmar agendamento':'Continuar';
+   hint.textContent=['Etapa 1 de 4 — escolha a categoria e o procedimento.','Etapa 2 de 4 — selecione uma data e um horário disponível.','Etapa 3 de 4 — informe seu nome e WhatsApp com DDD.','Confira todos os dados antes de enviar sua solicitação.'][step];
+   if(step===3)buildReview();
+   wizard.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function buildReview(){
+   const service=typeof getCombinedService==='function'?getCombinedService(document.getElementById('bookingServiceSelect').value,document.getElementById('bookingAdditionalServiceSelect')?.value||''):null;
+   const date=dateInput.value?dateInput.value.split('-').reverse().join('/'):'Não selecionada';
+   const time=timeInput.value||'Não selecionado';
+   const phone=phoneInput.value.trim();
+   const rows=[['Cliente',nameInput.value.trim()],['WhatsApp',phone],['Procedimento',service?.name||'Não selecionado'],['Data',date],['Horário',time],['Valor',service&&typeof formatMoney==='function'?formatMoney(service.price):'Consulte o procedimento']];
+   review.innerHTML='<h3 class="font-serif text-xl font-bold text-nude-900 mb-2">Confira seu agendamento</h3>'+rows.map(x=>'<div class="rbw-line"><span class="text-nude-700">'+x[0]+'</span><b class="text-right text-nude-900">'+String(x[1]).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</b></div>').join('')+'<p class="text-xs text-nude-700 mt-3">Verifique principalmente a data e o horário. A solicitação será enviada exatamente com os dados acima.</p>';
+  }
+  back.addEventListener('click',()=>{step=Math.max(0,step-1);render();});
+  next.addEventListener('click',async()=>{
+   if(step===0){
+    if(!document.getElementById('bookingServiceSelect').value){showToast('Escolha um procedimento antes de continuar.');return;}
+    step=1;render();return;
+   }
+   if(step===1){
+    if(!dateInput.value){showToast('Escolha uma data para continuar.');datePanel.scrollIntoView({behavior:'smooth',block:'center'});return;}
+    if(!timeInput.value){showToast('Escolha um horário disponível antes de continuar.');timePanel.scrollIntoView({behavior:'smooth',block:'center'});return;}
+    step=2;render();return;
+   }
+   if(step===2){
+    if(!nameInput.value.trim()){showToast('Informe seu nome completo.');nameInput.focus();return;}
+    if(!validPhone()){showToast('Informe um WhatsApp válido com DDD e 11 números. Exemplo: (11) 99999-9999.');phoneInput.focus();return;}
+    step=3;render();return;
+   }
+   if(step===3){
+    if(!validPhone()||!nameInput.value.trim()||!dateInput.value||!timeInput.value){showToast('Confira nome, WhatsApp, data e horário antes de confirmar.');step=1;render();return;}
+    const dateSnapshot=dateInput.value,timeSnapshot=timeInput.value;
+    const oldSubmit=window.submitBooking;
+    if(typeof oldSubmit!=='function'){showToast('Não foi possível iniciar a confirmação. Atualize a página e tente novamente.');return;}
+    await oldSubmit();
+    // Mantém os valores escolhidos intactos durante a tentativa de envio.
+    if(dateInput.value&&dateInput.value!==dateSnapshot)dateInput.value=dateSnapshot;
+    if(timeInput.value&&timeInput.value!==timeSnapshot)timeInput.value=timeSnapshot;
+   }
+  });
+  [dateInput,timeInput].forEach(el=>el.addEventListener('change',()=>{if(step>1)step=1;render();}));
+  phoneInput.addEventListener('blur',()=>{if(phoneInput.value&&!validPhone())phoneInput.setCustomValidity('Informe 11 números incluindo o DDD.');else phoneInput.setCustomValidity('');});
+  phoneInput.addEventListener('input',()=>phoneInput.setCustomValidity(''));
+  render();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
 
