@@ -4685,5 +4685,76 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- CORREÇÃO DEFINITIVA: normaliza nome/telefone e recompõe a identidade exibida na agenda. -->
+<script id="renata-agenda-client-name-fix">
+(function(){
+  if(window.__renataAgendaClientNameFix)return;
+  window.__renataAgendaClientNameFix=true;
+  const arr=v=>Array.isArray(v)?v:[];
+  const digits=v=>String(v||'').replace(/\\D/g,'').replace(/^55(?=\\d{10,11}$)/,'');
+  const clean=v=>String(v==null?'':v).trim();
+  const blank=v=>!clean(v)||/^(cliente|cliente sem nome|nome não informado|nome nao informado|não informado|nao informado)$/i.test(clean(v));
+  const norm=v=>clean(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  function recoverNames(){
+    if(!window.state||!Array.isArray(state.appointments))return false;
+    state.clients=arr(state.clients);state.clientDirectory=arr(state.clientDirectory);state.clientHistory=arr(state.clientHistory);
+    let changed=false;
+    const clients=[...state.clients,...state.clientDirectory];
+    for(const a of state.appointments){
+      if(!a||typeof a!=='object')continue;
+      const phone=digits(a.phone||a.whatsapp||a.telefone||a.clientPhone||a.client_phone);
+      const id=String(a.id||a.appointmentId||'');
+      const token=String(a.token||'');
+      const history=state.clientHistory.find(h=>
+        (id&&String(h.appointmentId||h.appointment_id||h.id||'')===id)||
+        (token&&String(h.token||'')===token)||
+        (phone&&digits(h.phone||h.whatsapp||h.telefone)===phone)
+      )||{};
+      const client=clients.find(c=>
+        (a.clientId&&String(c.id)===String(a.clientId))||
+        (a.client_id&&String(c.id)===String(a.client_id))||
+        (phone&&digits(c.phone||c.whatsapp||c.telefone||c.mobile)===phone)||
+        (!blank(a.name)&&norm(c.name||c.fullName||c.full_name)===norm(a.name))
+      )||{};
+      const candidates=[
+        a.name,a.clientName,a.client_name,a.customerName,a.customer_name,a.nome,
+        history.name,history.clientName,history.client_name,history.nome,
+        client.name,client.fullName,client.full_name,client.nome
+      ];
+      const found=candidates.find(v=>!blank(v));
+      if(blank(a.name)&&found){a.name=clean(found);changed=true;}
+      if(!clean(a.phone)&&phone){a.phone=phone;changed=true;}
+      if(!clean(a.phone)&&!blank(history.phone||client.phone)){a.phone=history.phone||client.phone;changed=true;}
+    }
+    return changed;
+  }
+  const previous=window.renderAdmin;
+  if(typeof previous==='function'&&!previous.__renataClientNameFix){
+    const wrapped=function(){
+      const changed=recoverNames();
+      const result=previous.apply(this,arguments);
+      if(changed&&typeof saveState==='function')Promise.resolve(saveState()).catch(e=>console.error('Falha ao sincronizar nomes recuperados:',e));
+      return result;
+    };
+    wrapped.__renataClientNameFix=true;
+    window.renderAdmin=wrapped;
+  }
+  const previousRefresh=window.refreshRemoteState;
+  if(typeof previousRefresh==='function'&&!previousRefresh.__renataClientNameFix){
+    const wrapped=async function(){
+      const result=await previousRefresh.apply(this,arguments);
+      const changed=recoverNames();
+      if(changed&&typeof saveState==='function')await Promise.resolve(saveState()).catch(e=>console.error('Falha ao salvar nomes após sincronização:',e));
+      if(changed&&typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn&&typeof renderAdmin==='function')renderAdmin();
+      return result;
+    };
+    wrapped.__renataClientNameFix=true;
+    window.refreshRemoteState=wrapped;
+  }
+  if(window.state&&Array.isArray(state.appointments))recoverNames();
+})();
+</script>
+
 </body>
 </html>
