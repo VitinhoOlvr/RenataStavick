@@ -4720,7 +4720,20 @@ window.renataReopenCompleted=function(id){
     if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);
     return d;
   };
-  const phoneOf=a=>digits(a?.phone||a?.whatsapp||a?.telefone||a?.clientPhone||a?.client_phone||a?.mobile);
+  const phoneValues=a=>{
+    if(!a||typeof a!=='object')return [];
+    const values=[a.phone,a.whatsapp,a.telefone,a.clientPhone,a.client_phone,a.mobile,a.celular,a.phoneNumber,a.phone_number,a.contactPhone,a.contact_phone];
+    for(const key of ['client','customer','contact','cliente']){const nested=a[key];if(nested&&typeof nested==='object')values.push(nested.phone,nested.whatsapp,nested.telefone,nested.mobile,nested.celular);}
+    return values.map(digits).filter(Boolean);
+  };
+  const phoneVariants=value=>{
+    const d=digits(value).replace(/^55(?=\d{10,11}$)/,'');
+    const out=new Set([d]);
+    if(d.length===11&&d[2]==='9')out.add(d.slice(0,2)+d.slice(3));
+    if(d.length===10)out.add(d.slice(0,2)+'9'+d.slice(2));
+    return [...out];
+  };
+  const phoneMatches=(a,phone)=>phoneValues(a).some(v=>phoneVariants(v).some(x=>phoneVariants(phone).includes(x)));
   const esc=value=>typeof escapeHtml==='function'?escapeHtml(String(value??'')):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const statusKey=value=>String(value||'pending').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const labels={pending:'Pendente — aguardando confirmação da Renata',confirmed:'Aceito — agendamento confirmado',accepted:'Aceito — agendamento confirmado',aceito:'Aceito — agendamento confirmado',approved:'Aceito — agendamento confirmado',completed:'Atendimento realizado',cancelled:'Cancelado',canceled:'Cancelado',cancelado:'Cancelado',rejected:'Recusado',declined:'Recusado',recusado:'Recusado'};
@@ -4748,23 +4761,26 @@ window.renataReopenCompleted=function(id){
     const clients=[...(Array.isArray(state?.clients)?state.clients:[]),...(Array.isArray(state?.clientDirectory)?state.clientDirectory:[])];
     const histories=Array.isArray(state?.clientHistory)?state.clientHistory:[];
     const local=[];
+    const clientIdOf=a=>String(a?.clientId||a?.client_id||a?.customerId||a?.customer_id||'');
     localAppointments.forEach(a=>{
       const linkedHistory=histories.find(h=>(a.id&&String(h.appointmentId||h.appointment_id||'')===String(a.id))||(a.token&&String(h.token||'')===String(a.token)))||{};
-      const id=String(a.clientId||a.client_id||a.customerId||a.customer_id||'');
+      const id=clientIdOf(a);
       const byId=clients.find(c=>id&&String(c.id||c.clientId||c.client_id||'')===id);
       const byName=clients.filter(c=>a.name&&String(c.name||c.fullName||c.full_name||'').trim().toLocaleLowerCase('pt-BR')===String(a.name).trim().toLocaleLowerCase('pt-BR'));
-      const byPhone=clients.filter(c=>phoneOf(c)===phone);
-      const client=byId||(byName.length===1?byName[0]:null)||(byPhone.length===1?byPhone[0]:{});
-      const matchedPhone=[a.phone,a.whatsapp,a.telefone,linkedHistory.phone,client.phone,client.whatsapp,client.telefone,client.mobile].find(v=>digits(v)===phone);
-      if(matchedPhone)local.push({...a,name:a.name||linkedHistory.name||client.name||client.fullName||client.full_name||'Cliente',phone:matchedPhone,service:a.service||linkedHistory.service||'',date:a.date||linkedHistory.realizedDate||linkedHistory.completedAt||'',time:a.time||linkedHistory.time||''});
+      const byPhone=clients.filter(c=>phoneMatches(c,phone));
+      const client=byId||(byName.length===1?byName[0]:null)||(byPhone.length===1?byPhone[0]:null)||{};
+      const candidates=[a,linkedHistory,client];
+      if(candidates.some(item=>phoneMatches(item,phone))){
+        local.push({...a,name:a.name||linkedHistory.name||client.name||client.fullName||client.full_name||'Cliente',phone:a.phone||a.whatsapp||a.telefone||client.phone||client.whatsapp||client.telefone||client.mobile||phone,service:a.service||linkedHistory.service||'',date:a.date||linkedHistory.realizedDate||linkedHistory.completedAt||'',time:a.time||linkedHistory.time||''});
+      }
     });
-    histories.filter(h=>phoneOf(h)===phone).forEach(h=>{
+    histories.filter(h=>phoneMatches(h,phone)).forEach(h=>{
       const key=String(h.appointmentId||h.id||h.token||'');
       const exists=local.some(a=>String(a.id||a.token||'')===key)||remote.some(a=>String(a.id||a.token||'')===key);
-      if(!exists)local.push({...h,id:h.appointmentId||h.id,phone:h.phone,status:'completed',date:h.realizedDate||h.completedAt||h.date||'',time:h.time||''});
+      if(!exists)local.push({...h,id:h.appointmentId||h.id,phone:h.phone||h.whatsapp||phone,status:h.status||'completed',date:h.realizedDate||h.completedAt||h.date||'',time:h.time||''});
     });
     const merged=new Map();
-    [...remote,...local].filter(a=>a&&phoneOf(a)===phone).forEach(a=>{
+    [...remote,...local].filter(a=>a&&(phoneMatches(a,phone)||a.phone===phone||a.whatsapp===phone)).forEach(a=>{
       const key=String(a.id||a.token||[isoDate(a),a.time||'',phone,a.service||''].join('|'));
       merged.set(key,{...(merged.get(key)||{}),...a});
     });
