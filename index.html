@@ -3632,7 +3632,7 @@ window.renataReopenCompleted=function(id){
   const digits=v=>String(v||'').replace(/\D/g,'');
   const key=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function repairRecords(previous){
-    if(!window.state||!Array.isArray(state.appointments))return false;
+    if(typeof state==='undefined'||!Array.isArray(state.appointments))return false;
     const old=Array.isArray(previous)?previous:[];
     const clients=[...(Array.isArray(state.clients)?state.clients:[]),...(Array.isArray(state.clientDirectory)?state.clientDirectory:[])];
     const missing=v=>{const s=key(v);return !s||['cliente','nome nao informado','cliente sem nome','procedimento','procedimento nao informado','a definir'].includes(s);};
@@ -4752,7 +4752,7 @@ window.renataReopenCompleted=function(id){
     wrapped.__renataClientNameFix=true;
     window.refreshRemoteState=wrapped;
   }
-  if(window.state&&Array.isArray(state.appointments))recoverNames();
+  if(typeof state!=='undefined'&&Array.isArray(state.appointments))recoverNames();
 })();
 </script>
 
