@@ -1648,22 +1648,61 @@ function setAdminToday(){const el=document.getElementById('adminFilterDate');if(
 function setAdminDay(delta){const el=document.getElementById('adminFilterDate');if(!el)return;const d=el.value?new Date(el.value+'T12:00:00'):new Date();d.setDate(d.getDate()+delta);el.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;renderAdmin();}
 function showAllAdminDays(){const el=document.getElementById('adminFilterDate');if(el)el.value='';renderAdmin();}
 function editAppointment(id){
- const a=(state.appointments||[]).find(x=>String(x.id)===String(id));if(!a)return;
- const name=prompt('Nome da cliente:',a.name||'');if(name===null)return;
- const phone=prompt('WhatsApp:',a.phone||'');if(phone===null)return;
- const serviceName=prompt('Procedimento(s):',a.service||'');if(serviceName===null)return;
- const date=prompt('Data (AAAA-MM-DD):',a.date||'');if(date===null)return;
- const time=prompt('Horário (HH:MM):',a.time||'');if(time===null)return;
- const priceText=prompt('Valor total do atendimento (R$):',String(Number(a.price)||0));if(priceText===null)return;
- const price=Number(String(priceText).replace(',','.'));if(!Number.isFinite(price)||price<0){showToast('Informe um valor válido.');return;}
- const note=prompt('Observações:',a.note||'');if(note===null)return;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){showToast('Data ou horário inválido.');return;}
- const start=timeToMinutes(time),duration=Math.max(1,Number(a.duration)||60),end=start+duration;
- const conflict=(state.appointments||[]).some(b=>String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(b.status)&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||(state.manualBlocks||[]).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
- if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
- a.name=name.trim();a.phone=phone.trim();a.service=serviceName.trim();const matched=(state.services||[]).find(x=>String(x.name).trim().toLocaleLowerCase('pt-BR')===a.service.toLocaleLowerCase('pt-BR'));if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];a.duration=Number(matched.duration)||duration;}a.date=date;a.time=time;a.endTime=minutesToTime(start+(Number(a.duration)||duration));a.price=Math.round(price*100)/100;a.note=note.trim();
- if(a.status==='completed'){a.realizedDate=a.realizedDate||date;a.completedAt=a.completedAt||new Date().toISOString();}
- saveState();renderAdmin();renderTimes();showToast('Agendamento atualizado e sincronizado.');
+ const a=(state.appointments||[]).find(x=>String(x.id)===String(id));
+ if(!a){showToast('Agendamento não encontrado. Atualize a agenda e tente novamente.');return;}
+ document.getElementById('renataAppointmentEditModal')?.remove();
+ const categories=[...new Set((state.services||[]).map(x=>String(x.category||x.categoria||'').trim()).filter(Boolean))];
+ const currentCategory=String(a.category||a.categoria||a.serviceCategory||'');
+ if(currentCategory&&!categories.includes(currentCategory))categories.unshift(currentCategory);
+ const categoryOptions=['<option value="">Não informada</option>',...categories.map(c=>'<option value="'+escapeHtml(c)+'" '+(c===currentCategory?'selected':'')+'>'+escapeHtml(c)+'</option>')].join('');
+ const statusLabels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado',rejected:'Recusado',cancelled:'Cancelado'};
+ const statusOptions=Object.entries(statusLabels).map(([v,l])=>'<option value="'+v+'" '+(String(a.status||'pending')===v?'selected':'')+'>'+l+'</option>').join('');
+ const modal=document.createElement('div');
+ modal.id='renataAppointmentEditModal';
+ modal.className='fixed inset-0 z-[12000] bg-nude-900/60 flex items-center justify-center p-3 sm:p-6';
+ modal.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="renataEditTitle" class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white border border-nude-200 shadow-2xl p-4 sm:p-6 space-y-4">'+
+ '<div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest font-bold text-rose-500">Painel profissional</p><h3 id="renataEditTitle" class="font-serif text-xl sm:text-2xl font-bold text-nude-900">Editar agendamento</h3></div><button type="button" id="renataEditClose" class="w-10 h-10 rounded-full border border-nude-200 text-nude-800" aria-label="Fechar">✕</button></div>'+
+ '<form id="renataAppointmentEditForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+
+ '<label class="block text-xs font-bold text-nude-800 sm:col-span-2">Nome completo da cliente<input required name="name" value="'+escapeHtml(a.name||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">WhatsApp<input required name="phone" type="tel" value="'+escapeHtml(a.phone||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Procedimento<input required name="service" value="'+escapeHtml(a.service||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Categoria<select name="category" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+categoryOptions+'</select></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Status<select name="status" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+statusOptions+'</select></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Data<input required name="date" type="date" value="'+escapeHtml(a.date||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Horário<input required name="time" type="time" value="'+escapeHtml(a.time||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Valor (R$)<input required name="price" type="number" min="0" step="0.01" value="'+String(Math.max(0,Number(a.price)||0))+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800">Duração (minutos)<input name="duration" type="number" min="1" step="1" value="'+String(Math.max(1,Number(a.duration)||60))+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+ '<label class="block text-xs font-bold text-nude-800 sm:col-span-2">Observações<textarea name="note" rows="3" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+escapeHtml(a.note||'')+'</textarea></label>'+
+ '<div class="sm:col-span-2 flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2"><button type="button" id="renataEditCancel" class="rounded-full border border-nude-200 px-5 py-3 text-sm font-bold text-nude-800">Cancelar</button><button type="submit" class="rounded-full bg-rose-500 hover:bg-rose-600 px-6 py-3 text-sm font-bold text-white">Salvar alterações</button></div>'+
+ '</form></section>';
+ document.body.appendChild(modal);
+ const close=()=>modal.remove();
+ modal.querySelector('#renataEditClose').addEventListener('click',close);
+ modal.querySelector('#renataEditCancel').addEventListener('click',close);
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ modal.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const form=e.currentTarget,fd=new FormData(form);
+  const name=String(fd.get('name')||'').trim(),phone=String(fd.get('phone')||'').trim(),service=String(fd.get('service')||'').trim();
+  const date=String(fd.get('date')||''),time=String(fd.get('time')||''),price=Number(fd.get('price')),duration=Math.max(1,Number(fd.get('duration'))||60);
+  if(!name||!service||!/^\d{10,13}$/.test(phone.replace(/\D/g,''))||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!Number.isFinite(price)||price<0){showToast('Confira nome, WhatsApp, procedimento, data, horário e valor.');return;}
+  const start=timeToMinutes(time),end=start+duration;
+  const conflict=(state.appointments||[]).some(b=>String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(String(b.status||''))&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||(state.manualBlocks||[]).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+  if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
+  const matched=(state.services||[]).find(x=>String(x.name||'').trim().toLocaleLowerCase('pt-BR')===service.toLocaleLowerCase('pt-BR'));
+  a.name=name;a.phone=phone;a.service=service;a.date=date;a.time=time;a.endTime=minutesToTime(end);a.price=Math.round(price*100)/100;a.duration=duration;
+  a.status=String(fd.get('status')||a.status||'pending');
+  const category=String(fd.get('category')||'');
+  a.category=category;a.categoria=category;
+  if(matched){a.serviceId=matched.id;a.serviceIds=Array.isArray(matched.serviceIds)?matched.serviceIds:[matched.id];}
+  if(String(fd.get('note')||'').trim()||Object.prototype.hasOwnProperty.call(a,'note'))a.note=String(fd.get('note')||'').trim();
+  if(a.status==='completed'){a.realizedDate=a.realizedDate||date;a.completedAt=a.completedAt||new Date().toISOString();}
+  const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Salvando...';
+  try{
+   await Promise.resolve(saveState());
+   renderAdmin();renderTimes();close();showToast('Agendamento atualizado e sincronizado.');
+  }catch(error){submit.disabled=false;submit.textContent='Salvar alterações';showToast('Não foi possível salvar no Supabase. Tente novamente.');console.error(error);}
+ });
 }
 
 function renderAdmin() {
@@ -4608,41 +4647,41 @@ window.renataReopenCompleted=function(id){
 <!-- CONSULTA FINAL: busca por WhatsApp 11 e combina registros do servidor e painel sem duplicar. -->
 <script id="renata-phone-lookup-final">
 (function(){
-  const digits=v=>String(v||'').replace(/\D/g,'').replace(/^55(?=11\d{9}$)/,'');
-  const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  window.lookupBooking=async function(){
-    const field=document.getElementById('lookupTokenInput');
-    const box=document.getElementById('lookupResultContainer');
-    if(!field||!box)return;
-    const raw=String(field.value||'').trim();
-    const phone=digits(raw);
-    if(!/^11\d{9}$/.test(phone)){
-      box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';
-      field.focus();return;
-    }
-    box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
-    try{
-      const result=await renataApi('lookup-phone',{lookupPhone:phone});
-      const remote=Array.isArray(result?.appointments)?result.appointments:(result?.appointment?[result.appointment]:[]);
-      const local=Array.isArray(state?.appointments)?state.appointments.filter(a=>digits(a.phone)===phone):[];
-      const merged=new Map();
-      [...remote,...local].filter(a=>a&&digits(a.phone)===phone).forEach(a=>{
-        const key=String(a.id||a.token||[a.date,a.time,phone].join('|'));
-        merged.set(key,{...(merged.get(key)||{}),...a});
-      });
-      const rows=[...merged.values()].filter(a=>!['cancelled','rejected'].includes(String(a.status||'').toLowerCase()))
-        .sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
-      if(!rows.length)throw new Error('Não encontramos agendamentos ativos para esse WhatsApp. Confira o número ou fale diretamente com a Renata.');
-      const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado'};
-      box.innerHTML=rows.map(a=>{
-        const date=String(a.date||'').includes('-')?String(a.date).split('-').reverse().join('/'):String(a.date||'Não informada');
-        const end=a.endTime||((a.time&&Number(a.duration)>0&&typeof endAt==='function')?endAt(a.time,Number(a.duration)):'--:--');
-        return '<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">Agendamento de '+esc(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+esc(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+esc(labels[a.status]||'Agendamento')+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+esc(date)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+esc(a.time||'--:--')+' às '+esc(end)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+esc(a.phone||phone)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>'+esc(typeof formatMoneyAmount==='function'?formatMoneyAmount(a.price):'A confirmar')+'</b></div></div>'+(a.note?'<p class="text-xs text-nude-700"><b>Observações:</b> '+esc(a.note)+'</p>':'')+'</article>';
-      }).join('');
-    }catch(error){
-      box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">'+esc(error?.message||'Não foi possível consultar. Tente novamente.')+'</div>';
-    }
-  };
+ const digits=v=>{let d=String(v||'').replace(/\\D/g,'');if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);return d;};
+ const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ window.lookupBooking=async function(){
+  const field=document.getElementById('lookupTokenInput'),box=document.getElementById('lookupResultContainer');
+  if(!field||!box)return;
+  const phone=digits(field.value);
+  if(!/^11\\d{9}$/.test(phone)){box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite seu WhatsApp com DDD 11 e 9 números. Exemplo: (11) 99999-9999.</div>';field.focus();return;}
+  box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
+  try{
+   let remote=[];
+   try{
+    const publicResult=await renataApi('get-public');
+    remote=Array.isArray(publicResult?.state?.appointments)?publicResult.state.appointments:[];
+   }catch(error){console.warn('Não foi possível carregar a agenda pública completa:',error);}
+   try{
+    const lookupResult=await renataApi('lookup-phone',{lookupPhone:phone});
+    remote=remote.concat(Array.isArray(lookupResult?.appointments)?lookupResult.appointments:(lookupResult?.appointment?[lookupResult.appointment]:[]));
+   }catch(error){console.warn('Consulta complementar por telefone:',error);}
+   const local=Array.isArray(state?.appointments)?state.appointments:[];
+   const all=[...remote,...local].filter(a=>a&&digits(a.phone)===phone);
+   const merged=new Map();
+   all.forEach(a=>{
+    const key=String(a.id||a.token||[a.date,a.time,phone].join('|'));
+    merged.set(key,{...(merged.get(key)||{}),...a});
+   });
+   const rows=[...merged.values()].sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
+   if(!rows.length)throw new Error('Não encontramos agendamentos vinculados a esse WhatsApp. Confira o número informado.');
+   const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado',cancelled:'Cancelado',rejected:'Recusado'};
+   box.innerHTML=rows.map(a=>{
+    const date=String(a.date||'').includes('-')?String(a.date).split('-').reverse().join('/'):(a.date||'Não informada');
+    const end=a.endTime||((a.time&&Number(a.duration)>0&&typeof endAt==='function')?endAt(a.time,Number(a.duration)):'--:--');
+    return '<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">Agendamento de '+esc(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+esc(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+esc(labels[a.status]||'Agendamento')+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+esc(date)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+esc(a.time||'--:--')+' às '+esc(end)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+esc(a.phone||phone)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Situação</span><b>'+esc(labels[a.status]||a.status||'Agendamento')+'</b></div></div>'+(a.note?'<p class="text-xs text-nude-700"><b>Observações:</b> '+esc(a.note)+'</p>':'')+'</article>';
+   }).join('');
+  }catch(error){box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">'+esc(error?.message||'Não foi possível consultar. Tente novamente.')+'</div>';}
+ };
 })();
 </script>
 
