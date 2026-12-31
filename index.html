@@ -4327,28 +4327,93 @@ window.renataReopenCompleted=function(id){
   // Edição completa em um único fluxo: cliente, telefone, procedimento, data,
   // início, duração, valor e status; horários conflitantes são recusados.
   window.editAppointment=function(id){
-    const a=arr(state.appointments).find(x=>String(x.id)===String(id));if(!a)return;
-    const name=prompt('Nome da cliente:',a.name||'');if(name===null)return;
-    const phoneRaw=prompt('WhatsApp com DDD 11:',a.phone||'');if(phoneRaw===null)return;
-    const phoneDigits=digits(phoneRaw);if(!validPhone(phoneDigits)){showToast('Informe um WhatsApp válido com DDD 11.');return;}
-    const service=prompt('Procedimento:',a.service||'');if(service===null)return;
-    const date=prompt('Data (AAAA-MM-DD):',a.date||'');if(date===null)return;
-    const time=prompt('Horário inicial (HH:MM):',a.time||'');if(time===null)return;
-    const durationText=prompt('Duração em minutos:',String(Number(a.duration)||60));if(durationText===null)return;
-    const duration=Number(durationText);
-    const priceText=prompt('Valor do procedimento (R$):',String(Number(a.price)||0));if(priceText===null)return;
-    const price=Number(String(priceText).replace(',','.'));
-    const statuses=['pending','confirmed','completed','cancelled'];
-    const status=prompt('Status: pending, confirmed, completed ou cancelled',statuses.includes(a.status)?a.status:'confirmed');if(status===null)return;
-    const note=prompt('Observações:',a.note||'');if(note===null)return;
-    if(!name.trim()||!service.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!Number.isFinite(duration)||duration<1||!Number.isFinite(price)||price<0||!statuses.includes(status)){showToast('Confira os dados informados.');return;}
-    const start=timeToMinutes(time),end=start+duration;
-    const conflict=arr(state.appointments).some(b=>String(b.id)!==String(a.id)&&active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
-    if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
-    Object.assign(a,{name:name.trim(),phone:formatBrazilPhoneInput(phoneDigits),service:service.trim(),date,time,duration,endTime:endAt(time,duration),price:Math.round(price*100)/100,status,note:note.trim(),updatedAt:new Date().toISOString()});
-    const matched=arr(state.services).find(x=>String(x.name||'').trim().toLocaleLowerCase('pt-BR')===a.service.toLocaleLowerCase('pt-BR'));
-    if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];}
-    saveKnownClient(a.name,a.phone);saveState();renderAdmin();renderTimes();showToast('Todos os dados do agendamento foram atualizados.');
+    const a=arr(state.appointments).find(x=>String(x.id)===String(id));
+    if(!a){showToast('Agendamento não encontrado.');return;}
+    document.getElementById('renataAppointmentEditModal')?.remove();
+    const statuses=[
+      ['pending','Aguardando confirmação'],
+      ['confirmed','Confirmado'],
+      ['completed','Atendimento realizado'],
+      ['rejected','Recusado'],
+      ['cancelled','Cancelado']
+    ];
+    const categories=[...new Set(arr(state.services).map(x=>String(x.category||x.categoria||'').trim()).filter(Boolean))];
+    const currentCategory=String(a.category||a.categoria||a.serviceCategory||'');
+    if(currentCategory&&!categories.includes(currentCategory))categories.unshift(currentCategory);
+    const option=(value,label,current)=>'<option value="'+escapeHtml(value)+'" '+(String(current||'')===String(value)?'selected':'')+'>'+escapeHtml(label)+'</option>';
+    const modal=document.createElement('div');
+    modal.id='renataAppointmentEditModal';
+    modal.className='fixed inset-0 z-[12000] bg-nude-900/70 flex items-center justify-center p-3 sm:p-5';
+    modal.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="renataEditTitle" class="w-full max-w-2xl max-h-[94dvh] overflow-y-auto rounded-3xl bg-white border border-nude-200 shadow-2xl p-4 sm:p-6">'+
+      '<div class="flex items-center justify-between gap-3 mb-4"><div><p class="text-[10px] uppercase tracking-widest font-bold text-rose-500">Painel profissional</p><h3 id="renataEditTitle" class="font-serif text-xl sm:text-2xl font-bold text-nude-900">Editar agendamento completo</h3><p class="text-xs text-nude-700 mt-1">Altere todos os dados nesta tela e salve uma única vez.</p></div><button type="button" id="renataEditClose" class="w-10 h-10 shrink-0 rounded-full border border-nude-200 text-nude-800" aria-label="Fechar">✕</button></div>'+
+      '<form id="renataAppointmentEditForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+
+      '<label class="block text-xs font-bold text-nude-800 sm:col-span-2">Nome completo da cliente<input required name="name" autocomplete="name" value="'+escapeHtml(a.name||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800">WhatsApp / telefone<input required name="phone" type="tel" inputmode="tel" value="'+escapeHtml(a.phone||'')+'" placeholder="(11) 99999-9999" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Procedimento<input required name="service" list="renataEditServiceOptions" value="'+escapeHtml(a.service||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"><datalist id="renataEditServiceOptions">'+arr(state.services).map(x=>'<option value="'+escapeHtml(x.name||'')+'"></option>').join('')+'</datalist></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Categoria<select name="category" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+option('','Não informada',currentCategory)+categories.map(c=>option(c,c,currentCategory)).join('')+'</select></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Situação do agendamento<select name="status" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+statuses.map(([v,l])=>option(v,l,a.status||'pending')).join('')+'</select></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Data<input required name="date" type="date" value="'+escapeHtml(a.date||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Horário de início<input required name="time" type="time" value="'+escapeHtml(a.time||'')+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Duração (minutos)<input required name="duration" type="number" min="1" step="1" value="'+String(Math.max(1,Number(a.duration)||60))+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800">Valor do procedimento (R$)<input required name="price" type="number" min="0" step="0.01" value="'+String(Math.max(0,Number(a.price)||0))+'" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal"></label>'+
+      '<label class="block text-xs font-bold text-nude-800 sm:col-span-2">Observações<textarea name="note" rows="3" class="mt-1 w-full rounded-xl border border-nude-200 bg-nude-50 p-3 text-sm font-normal">'+escapeHtml(a.note||'')+'</textarea></label>'+
+      '<p class="sm:col-span-2 rounded-xl bg-rose-50 border border-rose-100 p-3 text-xs text-nude-700">Você pode editar também os agendamentos que ainda estão aguardando confirmação e mudar a situação para Confirmado. Salvar a edição não registra pagamento nem marca presença.</p>'+
+      '<div class="sm:col-span-2 flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1"><button type="button" id="renataEditCancel" class="rounded-xl border border-nude-200 px-5 py-3 text-sm font-bold text-nude-800">Cancelar</button><button type="submit" class="rounded-xl bg-rose-500 hover:bg-rose-600 px-5 py-3 text-sm font-bold text-white">Salvar todas as alterações</button></div>'+
+      '</form></section>';
+    document.body.appendChild(modal);
+    const close=()=>modal.remove();
+    modal.querySelector('#renataEditClose').addEventListener('click',close);
+    modal.querySelector('#renataEditCancel').addEventListener('click',close);
+    modal.addEventListener('click',e=>{if(e.target===modal)close();});
+    modal.querySelector('input[name="phone"]').addEventListener('input',function(){this.value=formatBrazilPhoneInput(this.value);});
+    modal.querySelector('#renataAppointmentEditForm').addEventListener('submit',function(event){
+      event.preventDefault();
+      const fd=new FormData(this);
+      const name=String(fd.get('name')||'').trim();
+      const phoneRaw=String(fd.get('phone')||'').trim();
+      const phoneDigits=digits(phoneRaw);
+      const service=String(fd.get('service')||'').trim();
+      const category=String(fd.get('category')||'').trim();
+      const status=String(fd.get('status')||'pending');
+      const date=String(fd.get('date')||'');
+      const time=String(fd.get('time')||'');
+      const duration=Number(fd.get('duration'));
+      const price=Number(String(fd.get('price')||'').replace(',','.'));
+      const note=String(fd.get('note')||'').trim();
+      if(!name||!service||!date||!time||!validPhone(phoneDigits)||!Number.isFinite(duration)||duration<1||!Number.isFinite(price)||price<0||!statuses.some(x=>x[0]===status)){
+        showToast('Confira nome, WhatsApp, procedimento, data, horário, duração e valor.');
+        return;
+      }
+      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)){
+        showToast('Confira a data e o horário informados.');
+        return;
+      }
+      const start=timeToMinutes(time),finish=start+duration;
+      const conflict=arr(state.appointments).some(b=>String(b.id)!==String(a.id)&&active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&finish>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&finish>timeToMinutes(b.start));
+      if(conflict&&status!=='cancelled'&&status!=='rejected'){
+        showToast('Esse horário conflita com outro atendimento ou bloqueio. Escolha outro horário.');
+        return;
+      }
+      const previousStatus=a.status;
+      Object.assign(a,{name,phone:formatBrazilPhoneInput(phoneDigits),service,category,categoria:category,date,time,duration,endTime:endAt(time,duration),price:Math.round(price*100)/100,status,note,updatedAt:new Date().toISOString()});
+      const matched=arr(state.services).find(x=>String(x.name||'').trim().toLocaleLowerCase('pt-BR')===service.toLocaleLowerCase('pt-BR'));
+      if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];if(!category){a.category=matched.category||matched.categoria||'';a.categoria=a.category;}}
+      if(status==='completed'){
+        const now=new Date().toISOString();
+        a.completedAt=a.completedAt||now;
+        a.concluido_em=a.concluido_em||a.completedAt;
+        a.realizedDate=a.realizedDate||localTodayISO();
+      }
+      if(status!=='completed'&&previousStatus==='completed'){
+        // Mantém o histórico e os pagamentos já registrados; apenas atualiza a situação atual.
+        a.status=status;
+      }
+      saveKnownClient(a.name,a.phone);
+      Promise.resolve(saveState()).then(()=>{renderAdmin();renderTimes();}).catch(error=>console.error('Falha ao salvar edição do agendamento:',error));
+      close();
+      showToast(status==='confirmed'&&previousStatus!=='confirmed'?'Agendamento atualizado e confirmado.':'Todos os dados do agendamento foram atualizados.');
+    });
+    modal.querySelector('input[name="name"]').focus();
   };
 
   // Consulta remota e local por telefone, sempre filtrando novamente pelo número
