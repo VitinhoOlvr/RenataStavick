@@ -1472,11 +1472,13 @@ async function submitBooking() {
 async function lookupBooking() {
   const field=document.getElementById('lookupTokenInput');
   const container=document.getElementById('lookupResultContainer');
-  const digits=String(field?.value||'').replace(/\D/g,'').replace(/^55/,'');
-  if(digits.length!==10&&digits.length!==11){container.innerHTML='<p class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Informe o WhatsApp completo com DDD (10 ou 11 números).</p>';return;}
+  const raw=String(field?.value||'').trim();
+  const digits=raw.replace(/\D/g,'').replace(/^55/,'');
+  const isPhone=digits.length===10||digits.length===11;
+  if(!isPhone&&!raw){container.innerHTML='<p class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Informe seu WhatsApp com DDD ou o código individual do agendamento.</p>';return;}
   container.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
   try {
-    const result=await renataApi('lookup-phone',{lookupPhone:digits});
+    const result=isPhone?await renataApi('lookup-phone',{lookupPhone:digits}):await renataApi('lookup',{lookupToken:raw.includes('atendimento=')?raw.split('atendimento=')[1].split('&')[0]:raw});
     const appointments=Array.isArray(result.appointments)?result.appointments:(result.appointment?[result.appointment]:[]);
     if(!appointments.length)throw new Error('Nenhum agendamento ativo encontrado para esse WhatsApp.');
     const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado'};
