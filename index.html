@@ -3488,6 +3488,110 @@ window.renataReopenCompleted=function(id){
   }
 }
 </style>
+
+<script id="renata-data-integrity-whatsapp-finance-fix">
+(function(){
+  if(window.__renataDataIntegrityWhatsAppFinanceFix)return;
+  window.__renataDataIntegrityWhatsAppFinanceFix=true;
+
+  function digits(value){return String(value||'').replace(/\\D/g,'');}
+  function normalized(value){
+    return String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+  }
+  function enrichAppointments(){
+    if(!window.state||!Array.isArray(state.appointments))return false;
+    const directory=[...(Array.isArray(state.clientDirectory)?state.clientDirectory:[]),...(Array.isArray(state.clients)?state.clients:[])];
+    const byName=new Map();
+    directory.forEach(c=>{
+      const key=normalized(c&&c.name);
+      if(key&&!byName.has(key))byName.set(key,c);
+    });
+    let changed=false;
+    state.appointments.forEach(a=>{
+      if(!a||typeof a!=='object')return;
+      const idSlug=String(a.id||'').replace(/^.*_[0-9]{4}_[0-9]{4}_/,'');
+      const match=byName.get(normalized(a.name))||byName.get(normalized(idSlug));
+      if(match){
+        if(!String(a.name||'').trim()&&String(match.name||'').trim()){a.name=String(match.name).trim();changed=true;}
+        if(!digits(a.phone)&&digits(match.phone)){a.phone=String(match.phone);changed=true;}
+        if(!String(a.service||'').trim()&&String(match.service||'').trim()){a.service=String(match.service).trim();changed=true;}
+      }
+      if(!Array.isArray(a.payments))a.payments=[];
+    });
+    return changed;
+  }
+
+  const originalRefresh=window.refreshRemoteState;
+  if(typeof originalRefresh==='function'){
+    window.refreshRemoteState=async function(asAdmin){
+      const result=await originalRefresh.apply(this,arguments);
+      if(result&&asAdmin&&enrichAppointments()){
+        try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){}
+        if(typeof persistAdminState==='function')persistAdminState();
+      }
+      return result;
+    };
+  }
+
+  const originalFinance=window.renderFinance;
+  if(typeof originalFinance==='function'){
+    window.renderFinance=function(){
+      const result=originalFinance.apply(this,arguments);
+      const count=document.getElementById('financeMonthCount');
+      const month=document.getElementById('financeMonth')?.value||'';
+      if(count&&month&&window.state){
+        const pending=(state.appointments||[]).filter(a=>(a.status==='pending'||a.status==='confirmed')&&String(a.date||'').startsWith(month));
+        const receivable=pending.reduce((sum,a)=>{
+          const paid=(Array.isArray(a.payments)?a.payments:[]).reduce((v,p)=>v+Math.max(0,Number(p.amount)||0),0);
+          return sum+Math.max(0,(Number(a.price)||0)-paid);
+        },0);
+        const base=count.textContent.replace(/ • A receber:.*$/,'');
+        count.textContent=base+' • A receber: '+formatMoneyAmount(receivable);
+      }
+      return result;
+    };
+  }
+
+  const originalManual=window.addManualBooking;
+  if(typeof originalManual==='function'){
+    window.addManualBooking=function(){
+      const phoneField=document.getElementById('manualPhone');
+      const phone=digits(phoneField&&phoneField.value);
+      if(phone.length!==10&&phone.length!==11){
+        if(typeof showToast==='function')showToast('Informe o WhatsApp da cliente com DDD para salvar e enviar a confirmação.');
+        phoneField?.focus();
+        return;
+      }
+      const before=Array.isArray(state.appointments)?state.appointments.length:0;
+      const result=originalManual.apply(this,arguments);
+      const after=Array.isArray(state.appointments)?state.appointments.length:0;
+      if(after>before){
+        const appt=state.appointments[after-1];
+        const whatsapp=typeof getBrazilWhatsAppNumber==='function'?getBrazilWhatsAppNumber(appt.phone||phone):'';
+        if(whatsapp){
+          const date=appt.date?appt.date.split('-').reverse().join('/'):'';
+          const message='Olá, '+(appt.name||'tudo bem')+'! Aqui é a Renata do Espaço Beleza. Seu agendamento está confirmado: '+(appt.service||'procedimento')+', dia '+date+', às '+(appt.time||'')+'. Para conferir novamente, acesse https://vitinhoolvr.github.io/RenataStavick/ e toque em “Meu Agendamento”, informando este mesmo WhatsApp. Até lá! 🦋';
+          window.open('https://wa.me/'+whatsapp+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+        }
+      }
+      return result;
+    };
+  }
+
+  window.openAppointmentWhatsApp=function(id){
+    const appt=(state.appointments||[]).find(a=>String(a.id)===String(id));
+    if(!appt)return;
+    const phone=typeof getBrazilWhatsAppNumber==='function'?getBrazilWhatsAppNumber(appt.phone||''):'';
+    if(!phone){showToast('Este agendamento não possui WhatsApp válido. Edite o cadastro e informe o número com DDD.');return;}
+    const date=appt.date?appt.date.split('-').reverse().join('/'):'data não informada';
+    const message='Olá, '+(appt.name||'tudo bem')+'! Aqui é a Renata do Espaço Beleza. '+(appt.status==='confirmed'?'Seu agendamento está confirmado.':'Estou entrando em contato sobre seu agendamento.')+' Procedimento: '+(appt.service||'a confirmar')+'. Data: '+date+'. Horário: '+(appt.time||'a confirmar')+'. Você também pode conferir pelo site: https://vitinhoolvr.github.io/RenataStavick/ → “Meu Agendamento”, usando este WhatsApp.';
+    const edited=window.prompt('Mensagem de confirmação para a cliente:',message);
+    if(edited===null)return;
+    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(edited),'_blank','noopener,noreferrer');
+  };
+})();
+</script>
+
 </body>
 </html>
 
