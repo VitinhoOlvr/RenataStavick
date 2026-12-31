@@ -3612,6 +3612,78 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- CONSISTÊNCIA FINAL: preserva cadastro completo entre cache, agenda e sincronização remota. -->
+<script id="renata-final-record-consistency">
+(function(){
+  if(window.__renataFinalRecordConsistency)return;
+  window.__renataFinalRecordConsistency=true;
+  const digits=v=>String(v||'').replace(/\\D/g,'');
+  const key=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  function repairRecords(previous){
+    if(!window.state||!Array.isArray(state.appointments))return;
+    const old=Array.isArray(previous)?previous:[];
+    const clients=[...(Array.isArray(state.clients)?state.clients:[]),...(Array.isArray(state.clientDirectory)?state.clientDirectory:[])];
+    state.appointments.forEach(a=>{
+      if(!a||typeof a!=='object')return;
+      const prior=old.find(x=>String(x.id||'')===String(a.id||'')||(a.token&&String(x.token||'')===String(a.token)));
+      const phone=digits(a.phone)||digits(prior&&prior.phone);
+      const client=clients.find(c=>(a.clientId&&String(c.id)===String(a.clientId))||(phone&&digits(c.phone)===phone)||(key(c.name)&&key(c.name)===key(a.name||prior&&prior.name)));
+      ['name','phone','service','serviceId','date','time','endTime','token','duration','price'].forEach(field=>{
+        if((a[field]===undefined||a[field]===null||String(a[field]).trim()==='')&&prior&&prior[field]!==undefined&&prior[field]!==null&&String(prior[field]).trim()!=='')a[field]=prior[field];
+      });
+      if((!a.name||!String(a.name).trim())&&client&&client.name)a.name=client.name;
+      if(!digits(a.phone)&&client&&client.phone)a.phone=client.phone;
+      if((!a.service||!String(a.service).trim())&&client&&client.service)a.service=client.service;
+      if(!Array.isArray(a.payments))a.payments=[];
+    });
+  }
+  const refresh=window.refreshRemoteState;
+  if(typeof refresh==='function'&&!refresh.__renataRecordGuard){
+    const wrapped=async function(){
+      const previous=(window.state&&Array.isArray(state.appointments))?state.appointments.map(a=>({...a})):[];
+      const result=await refresh.apply(this,arguments);
+      repairRecords(previous);
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){console.warn('Cache local não atualizado',e);}
+      return result;
+    };
+    wrapped.__renataRecordGuard=true;window.refreshRemoteState=wrapped;
+  }
+  const finance=window.renderFinance;
+  if(typeof finance==='function'&&!finance.__renataReceivableRefresh){
+    const wrapped=function(){repairRecords([]);const result=finance.apply(this,arguments);return result;};
+    wrapped.__renataReceivableRefresh=true;window.renderFinance=wrapped;
+  }
+  const manual=window.addManualBooking;
+  if(typeof manual==='function'&&!manual.__renataAwaitSave){
+    const wrapped=function(){
+      const before=Array.isArray(state.appointments)?state.appointments.length:0;
+      const result=manual.apply(this,arguments);
+      const after=Array.isArray(state.appointments)?state.appointments.length:0;
+      if(after>before){
+        const appt=state.appointments[after-1];
+        if(appt){
+          appt.name=String(appt.name||document.getElementById('manualName')?.value||'').trim();
+          appt.phone=String(appt.phone||'').trim();
+          appt.service=String(appt.service||'Procedimento não informado').trim();
+          appt.payments=Array.isArray(appt.payments)?appt.payments:[];
+          appt.balanceDue=Math.max(0,Number(appt.price)||0);
+          appt.paymentStatus=appt.payments.length?'partial':'pending';
+          saveKnownClient(appt.name,appt.phone);
+          try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){}
+          Promise.resolve(typeof saveState==='function'?saveState():null).then(()=>{
+            if(typeof renderAdmin==='function')renderAdmin();
+            if(typeof renderFinance==='function')renderFinance();
+          }).catch(e=>console.error('Falha ao concluir sincronização do encaixe',e));
+        }
+      }
+      return result;
+    };
+    wrapped.__renataAwaitSave=true;window.addManualBooking=wrapped;
+  }
+})();
+</script>
+
 </body>
 </html>
 
