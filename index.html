@@ -4226,7 +4226,7 @@ window.renataReopenCompleted=function(id){
     const service=getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''),day=date.value;
     if(!day||!service){box.innerHTML='<p class="text-xs text-nude-700 bg-nude-50 rounded-xl p-3">Escolha a data e o procedimento para visualizar os horários livres.</p>';return;}
     const duration=Number(service.duration)||60,bookings=arr(state.appointments).filter(a=>a.date===day&&active(a)),blocks=arr(state.manualBlocks).filter(b=>b.date===day),now=new Date(),slots=[];
-    for(let m=480;m<=1320;m+=30){
+    for(let m=480;m<=1290;m+=30){
       const end=m+duration;
       const conflict=bookings.some(a=>m<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||blocks.some(b=>m<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
       const past=day===localTodayISO()&&m<=now.getHours()*60+now.getMinutes();
@@ -4331,9 +4331,9 @@ window.renataReopenCompleted=function(id){
   window.renderFinance=function(){
     const monthField=document.getElementById('financeMonth');if(!monthField)return;
     if(!monthField.value){const d=new Date();monthField.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
-    const month=monthField.value,appointments=arr(state.appointments).filter(a=>String(a.date||'').startsWith(month)&&active(a));
+    const month=monthField.value,allAppointments=arr(state.appointments).filter(active),appointments=allAppointments.filter(a=>String(a.date||'').startsWith(month));
     const paid=[],seen=new Set();
-    appointments.forEach(a=>{
+    allAppointments.forEach(a=>{
       arr(a.payments).forEach(p=>{
         const amount=Math.max(0,Number(p.amount)||0),date=typeof paymentDateISO==='function'?paymentDateISO(p):String(p.paidAt||p.date||p.createdAt||'').slice(0,10);
         if(!amount||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
@@ -4351,7 +4351,7 @@ window.renataReopenCompleted=function(id){
     });
     const selected=paid.filter(p=>p.date.startsWith(month)),received=selected.reduce((n,p)=>n+p.amount,0);
     const expected=appointments.reduce((n,a)=>n+Math.max(0,Number(a.price)||0),0);
-    const receivedByAppointment=new Map();selected.forEach(p=>receivedByAppointment.set(String(p.appointmentId),(receivedByAppointment.get(String(p.appointmentId))||0)+p.amount));
+    const receivedByAppointment=new Map();paid.forEach(p=>receivedByAppointment.set(String(p.appointmentId),(receivedByAppointment.get(String(p.appointmentId))||0)+p.amount));
     const outstanding=appointments.map(a=>({a,balance:Math.max(0,Math.round((Number(a.price||0)-(receivedByAppointment.get(String(a.id))||0))*100)/100)})).filter(x=>x.balance>.009&&Number(x.a.price)>0);
     const sumType=types=>selected.filter(p=>types.includes(p.type)).reduce((n,p)=>n+p.amount,0);
     const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
