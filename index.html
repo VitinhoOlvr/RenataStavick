@@ -953,10 +953,10 @@ function mergeAppointmentRecords(remoteAppointments, localAppointments) {
       const exact = mergedRows.findIndex(x => keyOf(x) === key);
       if (exact >= 0) return exact;
     }
-    const phone = String(a && a.phone || '').replace(/\\D/g,'');
+    const phone = String(a && a.phone || '').replace(/\D/g,'');
     if (phone && a && a.date && a.time) return mergedRows.findIndex(x =>
       String(x.date||'')===String(a.date) && String(x.time||'').slice(0,5)===String(a.time).slice(0,5) &&
-      String(x.phone||'').replace(/\\D/g,'')===phone);
+      String(x.phone||'').replace(/\D/g,'')===phone);
     return -1;
   };
   [...remoteRows, ...localRows].forEach(row => {
@@ -4045,8 +4045,8 @@ window.renataReopenCompleted=function(id){
   if(window.__renataFinalIntegrityAndFinance)return;
   window.__renataFinalIntegrityAndFinance=true;
   const arr=v=>Array.isArray(v)?v:[];
-  const digits=v=>String(v||'').replace(/\\D/g,'');
-  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const digits=v=>String(v||'').replace(/\D/g,'');
+  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const blank=v=>!String(v==null?'':v).trim()||/^(cliente|cliente sem nome|procedimento|procedimento não informado|a definir|não informado)$/i.test(String(v).trim());
   function repairAppointmentData(){
     if(!window.state||!Array.isArray(state.appointments))return false;
@@ -4112,7 +4112,7 @@ window.renataReopenCompleted=function(id){
     const wrapped=async function(){
       const field=document.getElementById('lookupTokenInput');
       const raw=String(field&&field.value||'').trim();
-      const phone=digits(raw).replace(/^55(?=\\d{10,11})/,'');
+      const phone=digits(raw).replace(/^55(?=\d{10,11})/,'');
       if(phone.length!==10&&phone.length!==11)return priorLookup.apply(this,arguments);
       const box=document.getElementById('lookupResultContainer');
       if(!box)return priorLookup.apply(this,arguments);
@@ -4123,7 +4123,7 @@ window.renataReopenCompleted=function(id){
           const result=await renataApi('lookup-phone',{lookupPhone:phone});
           remote=arr(result.appointments).concat(result.appointment?[result.appointment]:[]);
         }catch(e){console.warn('Consulta remota por telefone:',e);}
-        const local=arr(state.appointments).filter(a=>digits(a.phone).replace(/^55(?=\\d{10,11})/,'')===phone);
+        const local=arr(state.appointments).filter(a=>digits(a.phone).replace(/^55(?=\d{10,11})/,'')===phone);
         const map=new Map();
         [...remote,...local].forEach(a=>{if(!a)return;const k=String(a.id||a.token||[a.date,a.time,digits(a.phone)].join('|'));map.set(k,{...(map.get(k)||{}),...a});});
         const rows=[...map.values()].filter(a=>!['rejected','cancelled'].includes(a.status)).sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
@@ -4148,17 +4148,17 @@ window.renataReopenCompleted=function(id){
       if(['rejected','cancelled'].includes(a.status))return;
       arr(a.payments).forEach(p=>{
         const raw=String(p.paidAt||p.date||p.createdAt||'').slice(0,10);
-        const date=/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw:(typeof paymentDateISO==='function'?paymentDateISO(p):'');
+        const date=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:(typeof paymentDateISO==='function'?paymentDateISO(p):'');
         const amount=Math.max(0,Number(p.amount)||0);
         if(date&&amount>0)paid.push({id:p.id,appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date,amount,type:p.type||'complement'});
       });
       if(!arr(a.payments).length&&a.depositStatus==='approved'&&Number(a.depositAmount)>0){
         const raw=String(a.depositApprovedAt||a.createdAt||'').slice(0,10);
-        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date:raw,amount:Number(a.depositAmount),type:a.paymentChoice==='full'?'full':'deposit'});
+        if(/^\d{4}-\d{2}-\d{2}$/.test(raw))paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date:raw,amount:Number(a.depositAmount),type:a.paymentChoice==='full'?'full':'deposit'});
       }
       if(!arr(a.payments).length&&a.status==='completed'&&a.paymentStatus==='paid'&&Number(a.price)>0){
         const raw=String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,10);
-        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date:raw,amount:Number(a.price),type:'full'});
+        if(/^\d{4}-\d{2}-\d{2}$/.test(raw))paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date:raw,amount:Number(a.price),type:'full'});
       }
     });
     const selected=paid.filter(p=>p.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
