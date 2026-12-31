@@ -646,7 +646,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <input class="flex-grow bg-nude-50 border border-nude-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" id="lookupTokenInput" placeholder="Digite seu WhatsApp com DDD" type="tel" inputmode="tel" autocomplete="tel"/>
 <button class="bg-rose-500 hover:bg-rose-600 text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all shadow-md" onclick="lookupBooking()">Consultar horários</button>
 </div>
-<p class="text-[11px] text-nude-700">Use o mesmo número informado à Renata. Serão exibidos os agendamentos ativos vinculados a ele.</p>
+<p class="text-[11px] text-nude-700">Use o mesmo WhatsApp informado à Renata. A consulta mostra também os horários cadastrados manualmente pela profissional.</p>
 </div>
 <div class="pt-4" id="lookupResultContainer">
 <div class="text-center py-8 text-nude-800 text-xs border-2 border-dashed border-nude-200 rounded-2xl">
@@ -801,7 +801,7 @@ Selecione uma categoria e depois o procedimento desejado.
 <div id="manualClientSuggestions" class="hidden absolute z-50 left-0 right-0 top-full mt-1 max-h-52 overflow-y-auto rounded-xl border border-nude-200 bg-white shadow-lg"></div>
 <p class="text-[10px] text-nude-600">Selecione uma cliente cadastrada ou digite um nome novo.</p>
 </div>
-<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp (opcional)" type="tel" inputmode="tel" oninput="this.value=formatBrazilPhoneInput(this.value)"/>
+<input class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualPhone" placeholder="WhatsApp obrigatório com DDD" type="tel" inputmode="tel" required oninput="this.value=formatBrazilPhoneInput(this.value)"/>
 <label class="block text-[11px] font-semibold text-nude-800" for="manualService">Procedimento <span id="manualServiceCount" class="font-normal text-nude-600"></span></label>
 <select class="w-full bg-nude-50 border border-nude-200 rounded-xl p-2.5" id="manualService" onchange="renderAdmin()">
   <option value="">Carregando procedimentos...</option>
@@ -3051,7 +3051,7 @@ window.renataReopenCompleted=function(id){
       const conflict=(state.appointments||[]).some(function(b){return String(b.id)!==String(a.id)&&b.date===date&&!['rejected','cancelled'].includes(b.status)&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time);})||(state.manualBlocks||[]).some(function(b){return b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start);});
       if(conflict&&status!=='rejected'){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
       updateIdentity(a.name||'',a.phone||'',name,raw?formatBrazilPhoneInput(raw):'', undefined);
-      a.name=name;a.phone=raw?formatBrazilPhoneInput(raw):'';a.date=date;a.time=time;a.duration=duration;a.endTime=minutesToTime(end);a.service=service;a.price=Math.round(price*100)/100;a.note=note;
+      a.name=name;a.phone=raw?formatBrazilPhoneInput(raw):'';a.date=date;a.time=time;a.duration=duration;a.endTime=minutesToTime(end);a.service=service;a.price=Math.round(price*100)/100;a.priceSource="manual";a.priceNeedsReview=false;a.note=note;
       const matched=(state.services||[]).find(function(s){return norm(s.name)===norm(service);});
       if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];}
       const previous=a.status;a.status=status;
@@ -3633,6 +3633,202 @@ window.renataReopenCompleted=function(id){
       return result;
     };
     wrapped.__renataAwaitSave=true;window.addManualBooking=wrapped;
+  }
+})();
+</script>
+
+
+<!-- CORREÇÃO FINAL: recuperação de dados, consulta por telefone e financeiro consistente. -->
+<script id="renata-recovery-finance-lookup-fix">
+(function(){
+  if(window.__renataRecoveryFinanceLookupFix)return;
+  window.__renataRecoveryFinanceLookupFix=true;
+  const digits=v=>String(v||'').replace(/\\D/g,'');
+  const norm=v=>String(v||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const blank=v=>!String(v==null?'':v).trim()||['cliente','cliente sem nome','nome não informado','procedimento','procedimento não informado','a definir'].includes(norm(v));
+  function repairRecords(){
+    if(!window.state||!Array.isArray(state.appointments))return false;
+    state.clients=Array.isArray(state.clients)?state.clients:[];
+    state.clientHistory=Array.isArray(state.clientHistory)?state.clientHistory:[];
+    const clients=[...state.clients,...(Array.isArray(state.clientDirectory)?state.clientDirectory:[])];
+    let changed=false;
+    state.appointments.forEach(a=>{
+      if(!a||typeof a!=='object')return;
+      const history=state.clientHistory.find(h=>
+        (a.id&&String(h.appointmentId||'')===String(a.id))||
+        (a.token&&String(h.token||'')===String(a.token))
+      )||{};
+      const phone=digits(a.phone)||digits(history.phone);
+      const client=clients.find(c=>
+        (a.clientId&&String(c.id)===String(a.clientId))||
+        (phone&&digits(c.phone)===phone)||
+        (!blank(a.name)&&norm(c.name)===norm(a.name))||
+        (!blank(history.name)&&norm(c.name)===norm(history.name))
+      )||{};
+      const fill=(field,value)=>{
+        if((field==='name'||field==='service')?blank(a[field]):(a[field]==null||String(a[field]).trim()==='')){
+          if(value!=null&&String(value).trim()!==''&&!blank(value)){a[field]=value;changed=true;}
+        }
+      };
+      fill('name',history.name||client.name);
+      fill('phone',history.phone||client.phone);
+      fill('service',history.service);
+      fill('serviceId',history.serviceId);
+      if((!Array.isArray(a.serviceIds)||!a.serviceIds.length)&&Array.isArray(history.serviceIds)&&history.serviceIds.length){
+        a.serviceIds=history.serviceIds.slice();changed=true;
+      }
+      if(!a.endTime&&a.time&&Number(a.duration)>0&&typeof minutesToTime==='function'&&typeof timeToMinutes==='function'){
+        a.endTime=minutesToTime(timeToMinutes(a.time)+Number(a.duration));changed=true;
+      }
+      if(!Array.isArray(a.payments)){a.payments=[];changed=true;}
+      if(!Number(a.price)||Number(a.price)<=0){
+        const service=(state.services||[]).find(s=>
+          (a.serviceId&&String(s.id)===String(a.serviceId))||
+          (!blank(a.service)&&norm(s.name)===norm(a.service))
+        );
+        if(service&&Number(service.price)>0){
+          a.price=Number(service.price);
+          a.priceSource='catalog_estimate';
+          a.priceNeedsReview=true;
+          a.balanceDue=Number(service.price);
+          a.paymentStatus='pending';
+          changed=true;
+        }
+      }
+      if(a.priceSource==='catalog_estimate'&&a.priceNeedsReview!==true){a.priceNeedsReview=true;changed=true;}
+    });
+    return changed;
+  }
+  function persistRepairs(){
+    const changed=repairRecords();
+    if(changed){
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){}
+      if(typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn&&typeof saveState==='function')saveState();
+    }
+    return changed;
+  }
+  const oldLogin=window.loginAdmin;
+  if(typeof oldLogin==='function'&&!oldLogin.__renataRecoveryWrapped){
+    const wrapped=async function(){
+      const result=await oldLogin.apply(this,arguments);
+      if(typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn){
+        if(persistRepairs()){
+          if(typeof renderAdmin==='function')renderAdmin();
+          if(typeof renderClientHistory==='function')renderClientHistory();
+          if(typeof renderFinance==='function')renderFinance();
+        }
+      }
+      return result;
+    };
+    wrapped.__renataRecoveryWrapped=true;window.loginAdmin=wrapped;
+  }
+  const oldRefresh=window.refreshRemoteState;
+  if(typeof oldRefresh==='function'&&!oldRefresh.__renataRecoveryWrapped){
+    const wrapped=async function(){
+      const result=await oldRefresh.apply(this,arguments);
+      if(typeof isAdminLoggedIn!=='undefined'&&isAdminLoggedIn)persistRepairs();
+      return result;
+    };
+    wrapped.__renataRecoveryWrapped=true;window.refreshRemoteState=wrapped;
+  }
+  const oldRenderAdmin=window.renderAdmin;
+  if(typeof oldRenderAdmin==='function'&&!oldRenderAdmin.__renataRecoveryWrapped){
+    const wrapped=function(){
+      persistRepairs();
+      return oldRenderAdmin.apply(this,arguments);
+    };
+    wrapped.__renataRecoveryWrapped=true;window.renderAdmin=wrapped;
+  }
+
+  // O total recebido só inclui pagamentos registrados. Atendimentos concluídos sem
+  // pagamento ficam visíveis para conferência, sem serem tratados como dinheiro recebido.
+  const oldPaymentDate=window.paymentDateISO;
+  if(typeof oldPaymentDate==='function'){
+    window.paymentDateISO=function(payment){
+      const value=payment&&(payment.paidAt||payment.date||payment.createdAt)||'';
+      if(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value)))return String(value);
+      return oldPaymentDate.apply(this,arguments);
+    };
+  }
+  const oldFinance=window.renderFinance;
+  if(typeof oldFinance==='function'&&!oldFinance.__renataFinanceRebuilt){
+    const wrapped=function(){
+      persistRepairs();
+      const result=oldFinance.apply(this,arguments);
+      const monthField=document.getElementById('financeMonth');
+      const details=document.getElementById('financePayments');
+      if(!monthField||!details||!window.state)return result;
+      const month=monthField.value;
+      const rows=(state.appointments||[]).filter(a=>{
+        if(!a||['rejected','cancelled'].includes(a.status))return false;
+        const date=a.status==='completed'
+          ?String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,10)
+          :String(a.date||'').slice(0,10);
+        return date.startsWith(month);
+      });
+      const paidTotal=a=>(Array.isArray(a.payments)?a.payments:[]).reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);
+      const completed=rows.filter(a=>a.status==='completed');
+      const completedCount=document.getElementById('financeCompleted');
+      if(completedCount)completedCount.textContent=String(completed.length);
+      const due=rows.filter(a=>['pending','confirmed','completed'].includes(a.status)&&Number(a.price)>0)
+        .map(a=>({a,paid:paidTotal(a),balance:Math.max(0,Number(a.price)-paidTotal(a))}))
+        .filter(x=>x.balance>0.009);
+      const needsReview=rows.filter(a=>['pending','confirmed','completed'].includes(a.status)&&
+        (Number(a.price)<=0||blank(a.service)||blank(a.name)));
+      const dueHtml=due.map(({a,balance})=>{
+        const date=(a.status==='completed'?String(a.realizedDate||a.completedAt||a.date||''):String(a.date||'')).slice(0,10);
+        const dateLabel=date?date.split('-').reverse().join('/'):'Data não informada';
+        const estimated=a.priceSource==='catalog_estimate'||a.priceNeedsReview;
+        const label=estimated?'Valor estimado pelo catálogo atual • conferir':a.status==='completed'?'Realizado • saldo a conferir':'A receber';
+        const action=(a.status==='confirmed'||a.status==='completed')
+          ?'<div class="flex gap-2 mt-2"><input id="payment-'+String(a.id).replace(/[^a-zA-Z0-9_-]/g,'')+'" type="number" min="0.01" max="'+balance.toFixed(2)+'" step="0.01" placeholder="Valor recebido (R$)" class="min-w-0 flex-1 rounded-lg border border-nude-200 bg-white px-3 py-2 text-xs"><button type="button" onclick="registerDayPayment(\''+String(a.id).replace(/'/g,'')+'\')" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Registrar</button></div>'
+          :'<p class="text-[10px] text-nude-600 mt-1">Confirme o atendimento para registrar recebimento.</p>';
+        return '<div class="maintenance-card border-amber-200"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||'Procedimento não informado')+' • '+dateLabel+'</p></div><div class="sm:text-right"><b class="text-xs text-amber-700">'+formatMoneyAmount(balance)+'</b><p class="text-[10px] text-nude-600">'+label+'</p></div></div>'+action+'</div>';
+      }).join('');
+      const reviewHtml=needsReview.map(a=>{
+        const date=String(a.realizedDate||a.completedAt||a.date||'').slice(0,10);
+        return '<div class="maintenance-card border-rose-200"><div class="flex flex-wrap items-center justify-between gap-2"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||'Procedimento não informado')+' • '+(date?date.split('-').reverse().join('/'):'Data não informada')+'</p><p class="text-[10px] text-rose-700">Faltam dados ou valor para fechar este registro.</p></div><button type="button" onclick="editAppointment(\''+String(a.id).replace(/'/g,'')+'\')" class="rounded-lg bg-rose-100 px-3 py-2 text-xs font-bold text-rose-800">Completar dados</button></div></div>';
+      }).join('');
+      const paidHtml=details.innerHTML;
+      details.innerHTML=paidHtml+
+        (dueHtml?'<div class="pt-3"><h5 class="text-xs font-bold text-nude-900 mb-2">Valores pendentes / a conferir</h5><div class="space-y-2">'+dueHtml+'</div></div>':'')+
+        (reviewHtml?'<div class="pt-3"><h5 class="text-xs font-bold text-nude-900 mb-2">Registros que precisam de revisão</h5><div class="space-y-2">'+reviewHtml+'</div></div>':'');
+      const count=document.getElementById('financeMonthCount');
+      if(count){
+        const dueSum=due.reduce((sum,x)=>sum+x.balance,0);
+        count.textContent=count.textContent.replace(/ • .*$/,'')+
+          ' • '+due.length+' atendimento(s) com saldo/valor a conferir: '+formatMoneyAmount(dueSum);
+      }
+      return result;
+    };
+    wrapped.__renataFinanceRebuilt=true;window.renderFinance=wrapped;
+  }
+
+  // Ao concluir um atendimento com valor cadastrado e não estimado, registra o valor
+  // uma única vez, conforme a confirmação já exibida pelo próprio sistema.
+  const oldComplete=window.completeAppointment;
+  if(typeof oldComplete==='function'&&!oldComplete.__renataCompletedFinance){
+    const wrapped=function(id){
+      const result=oldComplete.apply(this,arguments);
+      const a=(state.appointments||[]).find(x=>String(x.id)===String(id));
+      if(a&&a.status==='completed'&&Number(a.price)>0&&a.priceSource!=='catalog_estimate'&&a.priceNeedsReview!==true){
+        a.payments=Array.isArray(a.payments)?a.payments:[];
+        const paid=a.payments.reduce((sum,p)=>sum+Math.max(0,Number(p.amount)||0),0);
+        const balance=Math.max(0,Math.round((Number(a.price)-paid)*100)/100);
+        if(balance>0.009){
+          const date=String(a.realizedDate||a.date||localTodayISO()).slice(0,10);
+          a.payments.push({id:'pay_completed_'+a.id,amount:balance,date,type:'completed',source:'completed_appointment'});
+        }
+        a.balanceDue=0;a.paymentStatus='paid';
+        if(typeof saveState==='function')saveState();
+        if(typeof renderFinance==='function')renderFinance();
+      }else if(a&&a.status==='completed'&&(!Number(a.price)||a.priceSource==='catalog_estimate')){
+        showToast('Atendimento realizado. Confira o valor estimado ou informe o valor correto no Financeiro antes de registrar o recebimento.');
+        if(typeof renderFinance==='function')renderFinance();
+      }
+      return result;
+    };
+    wrapped.__renataCompletedFinance=true;window.completeAppointment=wrapped;
   }
 })();
 </script>
