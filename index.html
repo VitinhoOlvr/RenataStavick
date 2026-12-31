@@ -4189,5 +4189,204 @@ window.renataReopenCompleted=function(id){
 })();
 </script>
 
+
+<!-- EXECUÇÃO COMPLETA 31/12/2026: agenda manual, consulta por WhatsApp e financeiro -->
+<script id="renata-execucao-completa-20261231">
+(function(){
+  if(window.__renataExecucaoCompleta20261231)return;
+  window.__renataExecucaoCompleta20261231=true;
+  const arr=v=>Array.isArray(v)?v:[];
+  const digits=v=>String(v||'').replace(/\D/g,'').replace(/^55(?=11\d{8,9}$)/,'');
+  const validPhone=v=>/^11\d{8,9}$/.test(digits(v));
+  const money=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const isFiber=s=>/fibra/i.test(String(s&&s.name||s||''))&&/manuten/i.test(String(s&&s.name||s||''));
+  const durationFor=s=>isFiber(s)?100:Math.max(1,Number(s&&s.duration)||60);
+  const endAt=(time,duration)=>minutesToTime(timeToMinutes(time)+duration);
+  const active=a=>!['rejected','cancelled'].includes(String(a.status||'').toLowerCase());
+
+  // A manutenção de fibra sempre ocupa 100 minutos, inclusive quando o catálogo
+  // remoto devolve uma duração antiga.
+  arr(state.services).forEach(s=>{if(isFiber(s))s.duration=100;});
+  const oldMerge=window.mergeRenataServices;
+  if(typeof oldMerge==='function'&&!oldMerge.__fiber100){
+    const wrapped=function(rows){const out=oldMerge.apply(this,arguments);out.forEach(s=>{if(isFiber(s))s.duration=100;});return out;};
+    wrapped.__fiber100=true;window.mergeRenataServices=wrapped;
+  }
+  const oldCombined=window.getCombinedService;
+  if(typeof oldCombined==='function'&&!oldCombined.__fiber100){
+    const wrapped=function(){const out=oldCombined.apply(this,arguments);if(out){const services=arr(state.services).filter(s=>arr(out.serviceIds).map(String).includes(String(s.id)));if(services.some(isFiber))out.duration=services.reduce((n,s)=>n+durationFor(s),0);}return out;};
+    wrapped.__fiber100=true;window.getCombinedService=wrapped;
+  }
+
+  // O seletor manual da Renata mostra horários até 22h; o limite público de
+  // agendamento permanece independente. Não permite colisões nem bloqueios.
+  window.renderManualTimes=function(){
+    const box=document.getElementById('manualTimePicker'),date=document.getElementById('manualDate'),timeInput=document.getElementById('manualTime');
+    if(!box||!date||!timeInput)return;
+    const service=getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||''),day=date.value;
+    if(!day||!service){box.innerHTML='<p class="text-xs text-nude-700 bg-nude-50 rounded-xl p-3">Escolha a data e o procedimento para visualizar os horários livres.</p>';return;}
+    const duration=Number(service.duration)||60,bookings=arr(state.appointments).filter(a=>a.date===day&&active(a)),blocks=arr(state.manualBlocks).filter(b=>b.date===day),now=new Date(),slots=[];
+    for(let m=480;m<=1320;m+=30){
+      const end=m+duration;
+      const conflict=bookings.some(a=>m<timeToMinutes(a.time)+(Number(a.duration)||60)&&end>timeToMinutes(a.time))||blocks.some(b=>m<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+      const past=day===localTodayISO()&&m<=now.getHours()*60+now.getMinutes();
+      slots.push({time:minutesToTime(m),free:!conflict&&!past});
+    }
+    const groups=[{title:'Manhã',items:slots.filter(x=>timeToMinutes(x.time)<720)},{title:'Tarde',items:slots.filter(x=>timeToMinutes(x.time)>=720&&timeToMinutes(x.time)<1080)},{title:'Noite',items:slots.filter(x=>timeToMinutes(x.time)>=1080)}];
+    box.innerHTML=groups.map(g=>'<div class="time-group"><div class="time-group-title">'+g.title+'</div><div class="time-grid">'+g.items.map(x=>'<button type="button" '+(x.free?'':'disabled')+' class="time-option '+(timeInput.value===x.time?'is-selected':'')+'" '+(x.free?'data-manual-time="'+x.time+'"':'')+'>'+x.time+'</button>').join('')+'</div></div>').join('')+'<div class="slot-legend"><span><i class="slot-dot" style="background:#fff;border:1px solid #b76e79"></i>Livre</span><span><i class="slot-dot" style="background:#e5e1e1"></i>Ocupado / indisponível</span></div>';
+    box.querySelectorAll('[data-manual-time]').forEach(btn=>btn.addEventListener('click',()=>{timeInput.value=btn.dataset.manualTime;window.renderManualTimes();}));
+  };
+
+  let manualSaving=false;
+  window.addManualBooking=async function(){
+    if(manualSaving)return;
+    const name=document.getElementById('manualName')?.value.trim()||'';
+    const phoneInput=document.getElementById('manualPhone');
+    const phoneDigits=digits(phoneInput?.value);
+    const phone=validPhone(phoneDigits)?formatBrazilPhoneInput(phoneDigits):'';
+    const service=getCombinedService(document.getElementById('manualService')?.value,document.getElementById('manualAdditionalService')?.value||'');
+    const date=document.getElementById('manualDate')?.value||'',time=document.getElementById('manualTime')?.value||'';
+    if(!name||!service||!date||!time||!phone){showToast('Informe nome, WhatsApp com DDD 11, procedimento, data e horário.');return;}
+    const duration=Number(service.duration)||60,start=timeToMinutes(time),end=start+duration;
+    if(start<480||start>1320||end>1440){showToast('Confira o horário do atendimento.');return;}
+    const conflict=arr(state.appointments).some(b=>active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+    if(conflict){showToast('Este período conflita com outro atendimento ou bloqueio.');window.renderManualTimes();return;}
+    manualSaving=true;
+    const button=document.querySelector('#manualName')?.closest('.bg-white')?.querySelector('button[onclick*="addManualBooking"]');
+    if(button)button.disabled=true;
+    try{
+      const token='renata_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,9);
+      const serviceIds=arr(service.serviceIds).length?service.serviceIds:[service.id];
+      const appt={id:token,token,serviceId:service.id,serviceIds,service:service.name,price:Math.max(0,Number(service.price)||0),duration,date,time,endTime:endAt(time,duration),name,phone,note:'Agendamento cadastrado diretamente pela Renata',status:'confirmed',depositStatus:'pending',paymentChoice:'manual',depositAmount:0,balanceDue:Math.max(0,Number(service.price)||0),paymentStatus:'pending',payments:[],createdAt:new Date().toISOString(),createdBy:'renata'};
+      state.appointments=arr(state.appointments);
+      state.appointments.push(appt);
+      saveKnownClient(name,phone);
+      saveState();
+      await saveQueue;
+      renderAdmin();renderTimes();
+      document.getElementById('manualName').value='';
+      if(phoneInput)phoneInput.value='';
+      showToast('Agendamento salvo e sincronizado na agenda e no financeiro.');
+    }catch(error){
+      state.appointments=arr(state.appointments).filter(a=>a.id!==token);
+      showToast(error?.message||'Não foi possível sincronizar o agendamento. Tente novamente.');
+    }finally{manualSaving=false;if(button)button.disabled=false;}
+  };
+
+  // Edição completa em um único fluxo: cliente, telefone, procedimento, data,
+  // início, duração, valor e status; horários conflitantes são recusados.
+  window.editAppointment=function(id){
+    const a=arr(state.appointments).find(x=>String(x.id)===String(id));if(!a)return;
+    const name=prompt('Nome da cliente:',a.name||'');if(name===null)return;
+    const phoneRaw=prompt('WhatsApp com DDD 11:',a.phone||'');if(phoneRaw===null)return;
+    const phoneDigits=digits(phoneRaw);if(!validPhone(phoneDigits)){showToast('Informe um WhatsApp válido com DDD 11.');return;}
+    const service=prompt('Procedimento:',a.service||'');if(service===null)return;
+    const date=prompt('Data (AAAA-MM-DD):',a.date||'');if(date===null)return;
+    const time=prompt('Horário inicial (HH:MM):',a.time||'');if(time===null)return;
+    const durationText=prompt('Duração em minutos:',String(Number(a.duration)||60));if(durationText===null)return;
+    const duration=Number(durationText);
+    const priceText=prompt('Valor do procedimento (R$):',String(Number(a.price)||0));if(priceText===null)return;
+    const price=Number(String(priceText).replace(',','.'));
+    const statuses=['pending','confirmed','completed','cancelled'];
+    const status=prompt('Status: pending, confirmed, completed ou cancelled',statuses.includes(a.status)?a.status:'confirmed');if(status===null)return;
+    const note=prompt('Observações:',a.note||'');if(note===null)return;
+    if(!name.trim()||!service.trim()||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)||!Number.isFinite(duration)||duration<1||!Number.isFinite(price)||price<0||!statuses.includes(status)){showToast('Confira os dados informados.');return;}
+    const start=timeToMinutes(time),end=start+duration;
+    const conflict=arr(state.appointments).some(b=>String(b.id)!==String(a.id)&&active(b)&&b.date===date&&start<timeToMinutes(b.time)+(Number(b.duration)||60)&&end>timeToMinutes(b.time))||arr(state.manualBlocks).some(b=>b.date===date&&start<timeToMinutes(b.end)&&end>timeToMinutes(b.start));
+    if(conflict){showToast('Esse horário conflita com outro atendimento ou bloqueio.');return;}
+    Object.assign(a,{name:name.trim(),phone:formatBrazilPhoneInput(phoneDigits),service:service.trim(),date,time,duration,endTime:endAt(time,duration),price:Math.round(price*100)/100,status,note:note.trim(),updatedAt:new Date().toISOString()});
+    const matched=arr(state.services).find(x=>String(x.name||'').trim().toLocaleLowerCase('pt-BR')===a.service.toLocaleLowerCase('pt-BR'));
+    if(matched){a.serviceId=matched.id;a.serviceIds=[matched.id];}
+    saveKnownClient(a.name,a.phone);saveState();renderAdmin();renderTimes();showToast('Todos os dados do agendamento foram atualizados.');
+  };
+
+  // Consulta remota e local por telefone, sempre filtrando novamente pelo número
+  // exato informado. O navegador nunca exibe registros associados a outro telefone.
+  window.lookupBooking=async function(){
+    const field=document.getElementById('lookupTokenInput'),box=document.getElementById('lookupResultContainer');
+    const raw=String(field?.value||'').trim(),phone=digits(raw);
+    if(!validPhone(phone)){box.innerHTML='<div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Digite somente seu WhatsApp com DDD 11. Exemplo: (11) 99999-9999.</div>';return;}
+    box.innerHTML='<p class="p-4 text-center text-sm text-nude-700">Consultando seus agendamentos...</p>';
+    try{
+      let remote=[];
+      const result=await renataApi('lookup-phone',{lookupPhone:phone});
+      remote=arr(result.appointments).concat(result.appointment?[result.appointment]:[]);
+      const local=arr(state.appointments).filter(a=>digits(a.phone)===phone);
+      const map=new Map();
+      [...remote,...local].filter(a=>a&&digits(a.phone)===phone).forEach(a=>{
+        const key=String(a.id||a.token||[a.date,a.time,phone].join('|'));
+        map.set(key,{...(map.get(key)||{}),...a});
+      });
+      const rows=[...map.values()].filter(active).sort((a,b)=>(String(a.date||'')+String(a.time||'')).localeCompare(String(b.date||'')+String(b.time||'')));
+      if(!rows.length)throw new Error('Nenhum agendamento ativo encontrado para esse WhatsApp.');
+      const labels={pending:'Aguardando confirmação',confirmed:'Confirmado',completed:'Atendimento realizado',cancelled:'Cancelado',rejected:'Recusado'};
+      box.innerHTML=rows.map(a=>'<article class="border border-nude-200 rounded-2xl p-4 bg-nude-50 space-y-3"><div class="flex flex-wrap justify-between gap-2"><div><span class="text-[10px] uppercase font-bold tracking-wider text-rose-600">'+escapeHtml(a.name||'Cliente')+'</span><h4 class="font-serif text-lg font-bold text-nude-900">'+escapeHtml(a.service||'Procedimento não informado')+'</h4></div><span class="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800">'+(labels[a.status]||'Agendamento')+'</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-white border border-nude-200 p-3 text-xs"><div><span class="block text-[10px] uppercase text-nude-700">Data</span><b>'+escapeHtml(String(a.date||'').split('-').reverse().join('/')||'Não informada')+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Horário</span><b>'+escapeHtml(a.time||'--:--')+' às '+escapeHtml(a.endTime||endAt(a.time||'00:00',Number(a.duration)||60))+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">Valor</span><b>'+money(a.price)+'</b></div><div><span class="block text-[10px] uppercase text-nude-700">WhatsApp</span><b>'+escapeHtml(a.phone||'')+'</b></div></div></article>').join('');
+    }catch(error){box.innerHTML='<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">'+escapeHtml(error?.message||'Não foi possível consultar. Tente novamente.')+'</div>';}
+  };
+
+  // Financeiro separado em previsto, recebido e pendente. Agendar/confirmar
+  // nunca transforma valor previsto em dinheiro recebido.
+  window.renderFinance=function(){
+    const monthField=document.getElementById('financeMonth');if(!monthField)return;
+    if(!monthField.value){const d=new Date();monthField.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+    const month=monthField.value,appointments=arr(state.appointments).filter(a=>String(a.date||'').startsWith(month)&&active(a));
+    const paid=[],seen=new Set();
+    appointments.forEach(a=>{
+      arr(a.payments).forEach(p=>{
+        const amount=Math.max(0,Number(p.amount)||0),date=typeof paymentDateISO==='function'?paymentDateISO(p):String(p.paidAt||p.date||p.createdAt||'').slice(0,10);
+        if(!amount||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+        const key=String(p.id||[a.id,date,amount,p.type||''].join('|'));if(seen.has(key))return;seen.add(key);
+        paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date,amount,type:p.type||'complement'});
+      });
+      if(!arr(a.payments).length&&a.depositStatus==='approved'&&Number(a.depositAmount)>0){
+        const date=String(a.depositApprovedAt||a.createdAt||'').slice(0,10),amount=Number(a.depositAmount)||0;
+        const key=String(a.id)+'|legacy-deposit';if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&!seen.has(key)){seen.add(key);paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date,amount,type:a.paymentChoice==='full'?'full':'deposit'});}
+      }
+      if(!arr(a.payments).length&&a.status==='completed'&&a.paymentStatus==='paid'&&Number(a.price)>0&&a.depositStatus!=='approved'){
+        const date=String(a.realizedDate||a.completedAt||a.concluido_em||a.date||'').slice(0,10),key=String(a.id)+'|legacy-full';
+        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&!seen.has(key)){seen.add(key);paid.push({appointmentId:a.id,name:a.name||'Cliente sem nome',phone:a.phone||'',service:a.service||'Procedimento não informado',date,amount:Number(a.price),type:'full'});}
+      }
+    });
+    const selected=paid.filter(p=>p.date.startsWith(month)),received=selected.reduce((n,p)=>n+p.amount,0);
+    const expected=appointments.reduce((n,a)=>n+Math.max(0,Number(a.price)||0),0);
+    const receivedByAppointment=new Map();selected.forEach(p=>receivedByAppointment.set(String(p.appointmentId),(receivedByAppointment.get(String(p.appointmentId))||0)+p.amount));
+    const outstanding=appointments.map(a=>({a,balance:Math.max(0,Math.round((Number(a.price||0)-(receivedByAppointment.get(String(a.id))||0))*100)/100)})).filter(x=>x.balance>.009&&Number(x.a.price)>0);
+    const sumType=types=>selected.filter(p=>types.includes(p.type)).reduce((n,p)=>n+p.amount,0);
+    const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+    set('financeMonthTotal',money(received));
+    set('financeMonthCount',money(expected)+' previstos • '+money(received)+' recebidos • '+money(outstanding.reduce((n,x)=>n+x.balance,0))+' pendentes');
+    set('financeDeposits',money(sumType(['deposit'])));
+    set('financeFull',money(sumType(['full'])));
+    set('financeComplements',money(sumType(['complement','completed'])));
+    set('financeCompleted',String(appointments.filter(a=>a.status==='completed').length));
+    const weeks=document.getElementById('financeWeeks');
+    if(weeks){const [y,m]=month.split('-').map(Number),offset=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate(),groups=new Map();selected.forEach(p=>{const day=Number(p.date.slice(8,10)),w=Math.floor((day-1+offset)/7)+1;groups.set(w,(groups.get(w)||0)+p.amount);});const max=Math.floor((last-1+offset)/7)+1;weeks.innerHTML=Array.from({length:max},(_,i)=>{const w=i+1,start=Math.max(1,(w-1)*7+1-offset),end=Math.min(last,w*7-offset);return '<div class="admin-money"><span class="block text-[10px] text-nude-700">Semana '+w+' • '+String(start).padStart(2,'0')+'–'+String(end).padStart(2,'0')+'</span><b>'+money(groups.get(w)||0)+'</b></div>';}).join('');}
+    const details=document.getElementById('financePayments');
+    if(details){
+      const paidHtml=selected.map(p=>'<div class="maintenance-card flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(p.name)+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(p.service)+' • '+p.date.split('-').reverse().join('/')+' • '+escapeHtml(p.phone||'WhatsApp não informado')+'</p></div><div class="sm:text-right"><b class="text-xs text-emerald-700">'+money(p.amount)+'</b><p class="text-[10px] text-nude-600">Recebido • '+escapeHtml(p.type)+'</p></div></div>').join('');
+      const dueHtml=outstanding.map(({a,balance})=>'<div class="maintenance-card border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1"><div><b class="text-xs text-nude-900">'+escapeHtml(a.name||'Cliente sem nome')+'</b><p class="text-[10px] text-nude-700">'+escapeHtml(a.service||'Procedimento não informado')+' • '+String(a.date).split('-').reverse().join('/')+' • '+escapeHtml(a.time||'')+' • '+escapeHtml(a.phone||'WhatsApp não informado')+'</p></div><b class="text-xs text-amber-700">Pendente: '+money(balance)+'</b></div>').join('');
+      details.innerHTML='<h5 class="text-xs font-bold text-nude-900">Pagamentos recebidos</h5>'+(paidHtml||'<p class="text-xs text-nude-600">Nenhum pagamento confirmado neste mês.</p>')+'<h5 class="text-xs font-bold text-nude-900 pt-3">Valores previstos / pendentes (não contabilizados como recebidos)</h5>'+(dueHtml||'<p class="text-xs text-nude-600">Nenhum valor pendente neste mês.</p>');
+    }
+    const card=document.getElementById('adminFinanceCard');
+    if(card&&!document.getElementById('financeForecastCards')){
+      const top=document.createElement('div');top.id='financeForecastCards';top.className='grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3';
+      top.innerHTML='<div class="admin-money"><span class="block text-[10px] text-nude-700">Total previsto no mês</span><b id="financeExpectedTotal">'+money(expected)+'</b></div><div class="admin-money"><span class="block text-[10px] text-nude-700">Total pendente</span><b id="financeOutstandingTotal">'+money(outstanding.reduce((n,x)=>n+x.balance,0))+'</b></div>';
+      card.insertBefore(top,card.firstChild);
+    }else{set('financeExpectedTotal',money(expected));set('financeOutstandingTotal',money(outstanding.reduce((n,x)=>n+x.balance,0)));}
+  };
+
+  // Ao atualizar ou entrar no painel, recompõe campos ausentes sem inventar
+  // clientes ou pagamentos e persiste reparos no Supabase pela API já existente.
+  const oldRefresh=window.refreshRemoteState;
+  if(typeof oldRefresh==='function'&&!oldRefresh.__renataExecComplete){
+    const wrapped=async function(){const result=await oldRefresh.apply(this,arguments);if(result&&isAdminLoggedIn){let changed=false;arr(state.appointments).forEach(a=>{if(!a.endTime&&a.time&&Number(a.duration)>0){a.endTime=endAt(a.time,Number(a.duration));changed=true;}if(!Array.isArray(a.payments)){a.payments=[];changed=true;}});if(changed){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));await persistAdminState();}}return result;};
+    wrapped.__renataExecComplete=true;window.refreshRemoteState=wrapped;
+  }
+  const label=document.querySelector('#adminFinanceCard #financeMonthTotal')?.parentElement?.querySelector('p');
+  if(label)label.textContent='Total efetivamente recebido no mês';
+  if(typeof renderFinance==='function')renderFinance();
+})();
+</script>
+
 </body>
 </html>
