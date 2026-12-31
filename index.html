@@ -2471,7 +2471,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   function getManualClientList(){
     const map=new Map();
-    const add=(c)=>{const name=String(c?.name||'').trim();if(!name)return;const phone=String(c?.phone||'');const key=name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const prev=map.get(key);map.set(key,{key,name:prev?.name||name,phone:phone||prev?.phone||''});};
+    const add=(c)=>{const name=String(c?.name||'').trim();if(!name)return;const phone=String(c?.phone||'');const key=name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');const prev=map.get(key);map.set(key,{key,name:prev?.name||name,phone:phone||prev?.phone||''});};
     (Array.isArray(state.clients)?state.clients:[]).forEach(add);
     (Array.isArray(state.appointments)?state.appointments:[]).forEach(add);
     (Array.isArray(state.clientHistory)?state.clientHistory:[]).forEach(add);
@@ -2828,7 +2828,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const clients=Array.isArray(state.clients)?state.clients:[];
   const histories=Array.isArray(state.clientHistory)?state.clientHistory:[];
   const appointments=Array.isArray(state.appointments)?state.appointments:[];
-  const digits=v=>String(v||"").replace(/\\D/g,"");
+  const digits=v=>String(v||"").replace(/\D/g,"");
   const same=r=>(digits(r.phone)||String(r.name||"").trim().toLocaleLowerCase("pt-BR"))===key;
   const client=clients.find(same),history=histories.find(same),appt=appointments.find(same);
   if(!client&&!history&&!appt)return;
@@ -3494,9 +3494,9 @@ window.renataReopenCompleted=function(id){
   if(window.__renataDataIntegrityWhatsAppFinanceFix)return;
   window.__renataDataIntegrityWhatsAppFinanceFix=true;
 
-  function digits(value){return String(value||'').replace(/\\D/g,'');}
+  function digits(value){return String(value||'').replace(/\D/g,'');}
   function normalized(value){
-    return String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+    return String(value||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
   }
   function enrichAppointments(){
     if(typeof state==='undefined'||!Array.isArray(state.appointments))return false;
